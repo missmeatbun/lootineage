@@ -378,7 +378,7 @@ body[data-phase="combat"] .adventurer-nav{order:4}
 .supply-row>span:not(.item-icon){min-width:0;overflow-wrap:anywhere}
 .supply-row>strong,.supply-row>button{white-space:nowrap}
 .supply-row>small{grid-column:2/-1;grid-row:2}
-.supply-row>button{grid-column:4;grid-row:1;padding:3px 6px}.supply-section p{margin:5px 0}.adventurer-nav .shop-icon-bag{width:30px;height:29px;image-rendering:pixelated;background:none;border:0}.attribute-allocation input{width:4.5rem;min-width:0;font-size:16px;color:inherit;background:#251c17;border:1px solid #80694a;padding:4px}.attribute-allocation p{margin:8px 0}.attribute-allocation button{margin:6px 0}
+.supply-row>button{grid-column:4;grid-row:1;padding:3px 6px}.supply-section p{margin:5px 0}.adventurer-nav .shop-icon-bag{width:30px;height:29px;image-rendering:pixelated;background:none;border:0}.attribute-stepper{display:flex;gap:4px}.attribute-stepper button{min-width:34px;min-height:34px;padding:3px;font-size:16px;touch-action:manipulation}.attribute-allocation p{margin:8px 0}.attribute-allocation button{margin:6px 0}
 
 /* Keep mobile scrolling inside the game so it cannot pull down the browser page. */
 html,body{overscroll-behavior:none;touch-action:manipulation}
@@ -4517,41 +4517,40 @@ function renderAttributeAllocation() {
   const fields=[];
   form.append(status);
   for(const [id,attribute] of Object.entries(attributes)) {
-    const line=element('label',null,'attribute');
+    const line=element('div',null,'attribute');
     const preview=element('span');
-    const input=element('input');
-    input.type='number';
-    input.inputMode='numeric';
-    input.min='0';
-    input.step='1';
-    input.value='0';
-    input.disabled=!canAllocate;
-    input.setAttribute('aria-label','增加'+attribute.name+'點數');
+    const minus=button('−',''), plus=button('+','');
+    minus.setAttribute('aria-label','減少預分配'+attribute.name);
+    plus.setAttribute('aria-label','增加預分配'+attribute.name);
+    const controls=element('div',null,'attribute-stepper');
+    controls.append(minus,plus);
+    const field={id,name:attribute.name,preview,minus,plus,points:0};
+    minus.addEventListener('click',()=>{ if(field.points>0){field.points--;refresh();} });
+    plus.addEventListener('click',()=>{ if(refresh()<save.points){field.points++;refresh();} });
     const detail=id==='int'&&save.classId==='mage' ? '每點 +3 法術、+4 法力'
       : id==='str'&&save.classId!=='knight' ? attribute.detail+'，再按職業倍率計算' : attribute.detail;
-    line.append(preview,element('small',detail),input);
+    line.append(preview,element('small',detail),controls);
     form.append(line);
-    fields.push({id,name:attribute.name,preview,input});
+    fields.push(field);
   }
-  const points=field=>whole(field.input.valueAsNumber);
   function refresh() {
-    const pending=fields.reduce((sum,field)=>sum+points(field),0);
+    const pending=fields.reduce((sum,field)=>sum+field.points,0);
     const remaining=save.points-pending;
     status.textContent='剩餘可分配點數 '+remaining+(phase==='camp'?'':' · 回村莊後可分配');
     confirm.disabled=!canAllocate||pending===0||remaining<0;
     for(const field of fields) {
-      const added=points(field), current=save.attrs[field.id];
+      const added=field.points, current=save.attrs[field.id];
       field.preview.textContent=field.name+' '+current+(added?' → '+(current+added):'');
-      field.input.max=String(Math.max(0,remaining+added));
+      field.minus.disabled=!canAllocate||added===0;
+      field.plus.disabled=!canAllocate||remaining===0;
     }
     return pending;
   }
-  form.addEventListener('input',refresh);
   form.addEventListener('submit',event=>{
     event.preventDefault();
     const pending=refresh();
-    if(phase!=='camp'||!pending||pending>save.points||!form.checkValidity())return;
-    for(const field of fields)save.attrs[field.id]+=points(field);
+    if(phase!=='camp'||!pending||pending>save.points)return;
+    for(const field of fields)save.attrs[field.id]+=field.points;
     save.points-=pending;
     persist();
     render();
