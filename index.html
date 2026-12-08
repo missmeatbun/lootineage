@@ -4702,7 +4702,7 @@ function render() {
   profile.append(reset);
   if(phase==='camp'){
     const hasBackup=Object.hasOwn(save.characterRestarts??{},save.classId);
-    profile.append(button(hasBackup?'切換備份角色':'重開目前角色並備份',hasBackup?'restore-character':'restart-character'));
+    if(hasBackup)profile.append(button('切換備份角色','restore-character'));
   }
   renderDoll();
   byId('stats').replaceChildren(...[
@@ -5205,8 +5205,8 @@ document.addEventListener('click', event => {
       selectClass(index);
     } else if (action==='unlock-class') {
       unlockClass(index);
-    } else if (action==='restart-character' || action==='restore-character') {
-      restartCharacter(action==='restore-character');
+    } else if (action==='restore-character') {
+      restartCharacter(true);
     } else if (action==='choose-talent') {
       const level=Number(index);
       if(save.level<level || save.talents[level] || !talentRowsFor(save.classId).some(([required,...options])=>required===level&&options.some(([id])=>id===row)))return;
