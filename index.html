@@ -392,7 +392,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation}
 
 .update-notice{position:fixed;z-index:20;top:env(safe-area-inset-top,0px);left:0;right:0;overflow:hidden;padding:8px 12px;background:#30251d;color:#ffe1a3;border-bottom:1px solid #806248;font-size:13px;text-align:center}
 .update-notice[hidden],.update-notice button[hidden]{display:none!important}
-.update-notice button{margin-inline-start:8px}
+.update-notice button{position:relative;z-index:1;margin-inline-start:8px}.update-notice:has(button:not([hidden])){display:flex;align-items:center;justify-content:space-between}.update-notice:has(button:not([hidden])) .update-notice-track{flex:1;min-width:0;overflow:hidden}.update-notice button{flex:none}
 .update-notice.scrolling span{display:inline-block;white-space:nowrap;animation:update-marquee 13s linear infinite}
 @keyframes update-marquee{from{transform:translateX(65vw)}to{transform:translateX(-65vw)}}
 @media(prefers-reduced-motion:reduce){.update-notice.scrolling span{animation:none;white-space:normal}}
@@ -5539,7 +5539,9 @@ function watchGameUpdates() {
   const message=element('span');
   message.setAttribute('role','status');
   const update=button('重新載入新版','');
-  notice.append(message,update);
+  const track=element('div',null,'update-notice-track');
+  track.append(message);
+  notice.append(track,update);
   document.body.append(notice);
   const url=new URL(location.href);
   url.hash='';
@@ -5551,7 +5553,7 @@ function watchGameUpdates() {
     const text=inVillage?'新版已發布，可以更新。':'新版已發布，請在本趟冒險結束後回村更新。';
     if(message.textContent!==text)message.textContent=text;
     update.hidden=!inVillage;
-    notice.classList.toggle('scrolling',!inVillage);
+    notice.classList.add('scrolling');
     notice.hidden=false;
   }
   update.addEventListener('click',()=>{
