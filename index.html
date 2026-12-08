@@ -3624,7 +3624,6 @@ function itemRow(id, kind, index) {
     info.append(miniShape(id));
     const actions=element('div',null,'loot-item-actions');
     actions.append(keep);
-    if (!scroll) actions.append(button(`出售 · ${item.value}`,`sell-pending:${index}`));
     row.append(actions);
   }
   if (kind==='bag' && phase==='camp' && !scroll) {
@@ -3697,7 +3696,6 @@ function bagGrid(interactive) {
     choices.append(rotate,button('取消','cancel'));
     if (ignore>=0) {
       choices.append(button('放回本層戰利品',`return-pending:${ignore}`));
-      if (items[id].slot!=='scroll') choices.append(button(`出售 · ${items[id].value}`,`sell-carried:${ignore}`));
     }
     const status = element('p',`${items[id].name} · ${w} × ${h} 格。選擇左上角來預覽位置。`,'empty bag-placement-hint');
     status.setAttribute('aria-live','polite');
@@ -4783,16 +4781,15 @@ function render() {
     actions.append(rescue,button('一般結算','accept-death'));
   } else if (phase === 'cleared') {
     const last = run.index===run.stage.floors.length-1;
-    detail = `本趟已收進背包 ${run.bag.length} 件戰利品、${run.gold} 金幣和 ${run.xp} 經驗。${last ? '遠征已完成。' : `深入會保留目前血量，藥水共用剩 ${run.potionUses} 次。`}`;
-    const sale=pendingValue();
-    if (sale) detail += ` 下一層或撤離時，未裝入的裝備會自動賣出，獲得 ${sale} 金幣。`;
+    detail = `本趟已收進背包 ${run.bag.length} 件戰利品和 ${run.xp} 經驗。${last ? '遠征已完成。' : `深入會保留目前血量，藥水共用剩 ${run.potionUses} 次。`}`;
+    if(run.pending.length) detail+=' 未裝入背包的裝備會留在這一層。';
     if (run.scrollBag.length) detail+=' 已自動收起 '+run.scrollBag.length+' 張卷軸。';
     if (!last) actions.append(button('深入下一層','next',true));
     const extract=button('帶戰利品撤離','extract',last);
     const overflow=run.bag.length-warehouseSpace();
     if(overflow>0) {
       extract.disabled=true;
-      detail += ` 倉庫只剩 ${warehouseSpace()} 件空位，請出售 ${overflow} 件已裝入的裝備。`;
+      detail += ` 倉庫只剩 ${warehouseSpace()} 件空位，請將 ${overflow} 件裝備放回本層戰利品。`;
     }
     actions.append(extract);
   } else {
@@ -4833,15 +4830,12 @@ function finish(death, rescued = false) {
   const scrolls = recovered.filter(({id})=>items[id].slot==='scroll');
   const survived = retained.length;
   if (!death && survived > warehouseSpace()) return;
-  const count = Math.min(survived,warehouseSpace());
-  const overflow = retained.slice(count);
-  const sale = overflow.reduce((sum,{id}) => sum + items[id].value,0);
-  const gold = death ? Math.floor(run.gold * rules.deathKeep) : run.gold;
-  save.gold += gold+sale-(rescued ? rescueCost() : 0);
-  save.bag.push(...retained.slice(0,count).map(entry => entry.id));
+  const count = survived;
+  if(rescued)save.gold-=rescueCost();
+  save.bag.push(...retained.map(entry=>entry.id));
   result = { title: death ? '遠征失敗' : '安全撤離', detail: death
-    ? `陣亡後帶回 ${count} 件裝備、${gold} 金幣，失去 ${run.bag.length-survived} 件裝備和 ${run.gold-gold} 金幣。${sale ? `倉庫空間不足，另將 ${overflow.length} 件保住的裝備出售為 ${sale} 金幣。` : ''}`
-    : `帶回 ${count} 件裝備與 ${gold} 金幣。` };
+    ? `陣亡後帶回 ${count} 件裝備，失去 ${run.bag.length-survived} 件裝備。`
+    : `帶回 ${count} 件裝備，可回村出售。` };
   if (scrolls.length) {
     save.bag.push(...scrolls.map(({id})=>id));
     result.detail+=' 帶回 '+scrolls.length+' 張強化卷軸。';
@@ -4889,7 +4883,7 @@ function finish(death, rescued = false) {
   result.rows=[
     ...(materials?[['靈魂石碎片',String(materials)]]:[]),
     ['抵達樓層',`第 ${run.index+1} 層`],['入庫件數',String(count)],
-    ['金幣淨收入',String(gold+sale-(rescued?rescueCost():0))],
+    ...(rescued?[['回收費用',String(rescueCost())]]:[]),
     ['經驗',`+${experience}${levelsGained ? ` · 升 ${levelsGained} 級` : ''}`],
     ['找到的裝備總值',String(run.foundValue)],['入庫裝備價值',String(result.kept.reduce((sum,entry)=>sum+items[entry.id].value,0))],
   ];
@@ -5296,7 +5290,7 @@ document.addEventListener('click', event => {
       byId('expedition-dialog').close();
       const seed = crypto.getRandomValues(new Uint32Array(1))[0];
       const stats = characterStats(save.gear,save.attrs,selectedTalents(),save.classId,save.mastery);
-      run = { seed, stage, stageIndex, replay:stageIndex<save.stageCleared, bagWidth:expeditionBagWidth(), classId:save.classId, heroSprite:activeHeroSprite(), talents:selectedTalents(), stats, hp:stats.maxHp, mp:stats.maxMp, potionUses:rules.potionUses, foundValue:0, bag:[], pending:[], gold:0, xp:0,
+      run = { seed, stage, stageIndex, replay:stageIndex<save.stageCleared, bagWidth:expeditionBagWidth(), classId:save.classId, heroSprite:activeHeroSprite(), talents:selectedTalents(), stats, hp:stats.maxHp, mp:stats.maxMp, potionUses:rules.potionUses, foundValue:0, bag:[], pending:[], xp:0,
         kills:0, elites:0, cleared:0, spellPity:save.spellPity, spellPityHits:save.spellPityHits, mastery:save.mastery, masteryXp:{}, contract:save.contractReady ? null : save.contract, pet:save.activePet ? {id:save.activePet,bond:save.bonds[save.activePet]} : null };
       play(true);
       enter(0);
@@ -5385,22 +5379,7 @@ document.addEventListener('click', event => {
       } else if (valid) placeItem(selected,position,y);
     } else if (action==='return-pending') {
       returnToLootTray(position);
-    } else if (action === 'sell-pending' || action === 'sell-carried') {
-      const carried = action === 'sell-carried';
-      const source = carried ? run.bag : run.pending;
-      const id=source[position]?.id;
-      if (!id || items[id].slot==='scroll') return;
-      source.splice(position,1);
-      selected = null;
-      run.gold += items[id].value;
-      log(`售出${items[id].name}，本趟增加 ${items[id].value} 金幣。`);
-      render();
     } else if ((action==='next' && run.index+1<run.stage.floors.length) || (action==='extract' && run.bag.length<=warehouseSpace())) {
-      const sale=pendingValue();
-      if (sale) {
-        run.gold+=sale;
-        log(`未裝入背包的裝備售出，獲得 ${sale} 金幣。`);
-      }
       run.pending=[];
       if(action==='next') enter(run.index+1);
       else finish(false);
