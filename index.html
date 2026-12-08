@@ -394,8 +394,9 @@ html,body{overscroll-behavior:none;touch-action:manipulation}
 .update-notice[hidden],.update-notice button[hidden]{display:none!important}
 .update-notice button{position:relative;z-index:1;margin-inline-start:8px}.update-notice:has(button:not([hidden])){display:flex;align-items:center;justify-content:space-between}.update-notice:has(button:not([hidden])) .update-notice-track{flex:1;min-width:0;overflow:hidden}.update-notice button{flex:none}
 .update-notice.scrolling span{display:inline-block;white-space:nowrap;animation:update-marquee 13s linear infinite}
-@keyframes update-marquee{from{transform:translateX(65vw)}to{transform:translateX(-65vw)}}
+@keyframes update-marquee{0%,16%{transform:translateX(0)}75%,100%{transform:translateX(-100%)}}
 @media(prefers-reduced-motion:reduce){.update-notice.scrolling span{animation:none;white-space:normal}}
+@media(pointer:coarse){body{overflow-x:hidden}header{flex-wrap:wrap}.header-right{flex-wrap:wrap;gap:6px}.header-right button{white-space:nowrap}}
 </style>
 </head>
 <body>
@@ -5528,7 +5529,6 @@ byId('character-dialog').querySelector('.character-body').prepend(saveTransferCo
 if(creatingCharacter)showCharacterCreation();
 requestAnimationFrame(frame);
 
-})();
 
 function watchGameUpdates() {
   if(location.protocol!=='https:'||location.hostname!=='missmeatbun.github.io')return;
@@ -5557,18 +5557,24 @@ function watchGameUpdates() {
     notice.hidden=false;
   }
   update.addEventListener('click',()=>{
-    if(phase==='camp')location.reload();
+    if(phase==='camp'){
+      const fresh=new URL(location.href);
+      fresh.searchParams.set('_loaded',String(Date.now()));
+      location.replace(fresh);
+    }
   });
   async function check(){
     if(available||checking||document.hidden||Date.now()-lastCheck<30_000)return;
     checking=true;
     lastCheck=Date.now();
     try{
-      const head=await fetch(url,{method:'HEAD',cache:'no-store'});
+      const probe=new URL(url);
+      probe.searchParams.set('_update',String(Math.floor(Date.now()/120_000)));
+      const head=await fetch(probe,{method:'HEAD',cache:'no-store'});
       if(!head.ok)return;
       const tag=head.headers.get('etag')??head.headers.get('last-modified');
       if(tag&&tag===previousTag)return;
-      const response=await fetch(url,{cache:'no-store'});
+      const response=await fetch(probe,{cache:'no-store'});
       if(!response.ok)return;
       const published=(await response.text()).replaceAll('\r\n','\n');
       if(!published.includes(currentScript)||!published.includes(currentStyle)){
@@ -5587,5 +5593,6 @@ function watchGameUpdates() {
 }
 
 watchGameUpdates();
+})();
 </script>
 </body></html>
