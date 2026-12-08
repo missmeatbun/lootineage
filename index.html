@@ -31,7 +31,8 @@ progress::-moz-progress-bar{background:linear-gradient(#ffffff35,#00000030),var(
 .bag-cell:disabled{opacity:1}
 .bag-piece{z-index:1;display:grid;align-content:center;justify-items:center;gap:1px;min-width:0;padding:3px;background:linear-gradient(145deg,#53404b,#342934);border:1px solid #946c57;color:var(--ink);text-align:center}
 .bag-piece b{font-size:17px;color:var(--gold);line-height:1}
-.bag-piece small{font-size:10px;line-height:1.15}
+.bag-piece small{display:block;width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;line-height:1.15}
+.bag-piece{grid-template-columns:minmax(0,1fr);overflow:hidden}
 .bag-piece.moving{opacity:.25}
 .bag-layout .actions{margin-top:7px}
 [data-action^="select-pending"][aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
@@ -3048,7 +3049,7 @@ const warehouseStats={
 const warehouseSortOptions={
   ...Object.fromEntries(Object.entries(warehouseStats).map(([id,label])=>[id,`${label}（高到低）`])),
   rarity:'稀有度（高到低）',
-  arrival:'入庫順序',
+  arrival:'入庫順序（最新優先）',
 };
 const warehouseSlotOptions={all:'全部部位',...Object.fromEntries(Object.entries(slots).filter(([slot])=>slot!=='ring2'))};
 const rarityOrder=Object.keys(rarities);
@@ -4223,7 +4224,7 @@ function warehouseItems(list) {
       return item.slot!=='scroll' && (save.warehouseSlot==='all'||item.slot===save.warehouseSlot)
         && (!save.warehouseSkillOnly||Boolean(item.ability||item.passive));
     });
-  entries.sort((a,b)=>compare(items[a.id],items[b.id]) || a.index-b.index);
+  entries.sort((a,b)=>compare(items[a.id],items[b.id]) || (save.warehouseSort==='arrival' ? b.index-a.index : a.index-b.index));
   list.replaceChildren(...(entries.length
     ? entries.map(({id,index})=>itemRow(id,'bag',index))
     : [element('p',save.warehouseSkillOnly?'沒有符合條件的帶技能裝備。':save.warehouseSlot==='all'?'目前沒有物品。':'這個部位目前沒有物品。','empty')]));
