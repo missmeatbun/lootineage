@@ -751,9 +751,26 @@ for (const [type,name] of Object.entries(scrollNames)) {
 Object.assign(items,{"skill-transfer-material":{"name":"靈魂石碎片","slot":"material","icon":"◇","iconUrl":"data:image/png;base64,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"},"skill-transfer-stone":{"name":"技能轉移石","slot":"material","icon":"◇","iconUrl":"data:image/png;base64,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"}});
 
 const contracts = {
-  sweep: { name:'清掃門廊', goal:'擊倒 3 隻敵人並安全撤離', xp:6, metric:'kills', target:3 },
-  survey: { name:'尋回調查筆記', goal:'在同一趟清除 2 層並安全撤離', xp:12, metric:'cleared', target:2 },
-  elite: { name:'斬斷鐵誓', goal:'擊倒 1 名精英並安全撤離', xp:20, metric:'elites', target:1 },
+  patrol: {"name":"村外巡守","goal":"累計擊倒 30 隻怪","metric":"kills","target":30,"reward":"gold","amount":50},
+  squad: {"name":"清剿小隊","goal":"同一趟擊倒 45 隻怪","metric":"tripKills","target":45,"reward":"gold","amount":70},
+  route: {"name":"路線勘查","goal":"同一趟清完任意獵場前 3 層","metric":"tripFloors","target":3,"reward":"gold","amount":65},
+  revisit: {"name":"回訪舊地","goal":"完整通關指定獵場 1 趟","metric":"full","target":1,"reward":"gold","amount":120,"specific":true},
+  rotation: {"name":"輪流巡守","goal":"完整通關 2 張不同的獵場","metric":"distinct","target":2,"reward":"gold","amount":200},
+  longPatrol: {"name":"長途巡守","goal":"累計清完 15 層","metric":"cleared","target":15,"reward":"gold","amount":160},
+  veteran: {"name":"常駐獵手","goal":"完整通關任意獵場 3 趟","metric":"full","target":3,"reward":"gold","amount":260},
+  souls: {"name":"蒐集殘魂","goal":"累計擊倒 50 隻怪","metric":"kills","target":50,"reward":"shards","amount":1},
+  eliteHunt: {"name":"精英追緝","goal":"累計擊倒 3 隻精英","metric":"elites","target":3,"reward":"shards","amount":2},
+  deepGather: {"name":"深層採集","goal":"同一趟清完任意獵場前 5 層","metric":"tripFloors","target":5,"reward":"shards","amount":2},
+  oldSouls: {"name":"舊地尋魂","goal":"完整通關指定獵場 1 趟","metric":"full","target":1,"reward":"shards","amount":2,"specific":true},
+  ruins: {"name":"重訪遺跡","goal":"完整通關指定獵場 2 趟","metric":"full","target":2,"reward":"shards","amount":4,"specific":true},
+  regionalSouls: {"name":"各地尋魂","goal":"完整通關 3 張不同的獵場","metric":"distinct","target":3,"reward":"shards","amount":5},
+  scout: {"name":"初步偵察","goal":"同一趟清完任意獵場前 2 層","metric":"tripFloors","target":2,"reward":"xp","amount":5},
+  record: {"name":"戰鬥紀錄","goal":"累計擊倒 40 隻怪","metric":"kills","target":40,"reward":"xp","amount":6},
+  practice: {"name":"實戰訓練","goal":"同一趟擊倒 60 隻怪","metric":"tripKills","target":60,"reward":"xp","amount":8},
+  observe: {"name":"精英觀察","goal":"累計擊倒 2 隻精英","metric":"elites","target":2,"reward":"xp","amount":8},
+  frontier: {"name":"深入前線","goal":"完整通關任意獵場 1 趟","metric":"full","target":1,"reward":"xp","amount":10},
+  oldRoute: {"name":"舊路複習","goal":"在指定獵場累計清完 9 層","metric":"cleared","target":9,"reward":"xp","amount":12,"specific":true},
+  journal: {"name":"遠征心得","goal":"累計清完 18 層","metric":"cleared","target":18,"reward":"xp","amount":15},
 };
 const pets = {
   fox: { name:'燼尾狐', price:35, color:'#e0a275', description:'每 4 個戰鬥回合助攻一次，信賴越高傷害越高。' },
@@ -3069,7 +3086,7 @@ const warehouseComparators={
   arrival:()=>0,
 };
 
-const initial = { classId:'knight',characters:{},gold: 0, transferMaterials:0, transferStones:0, gear: { weapon: 'dagger', armor: 'mail' }, bag: [], combatSound: true, warehouseLevel: 0, bagLevel:0, attributeResets:0, talents:{}, talentResets:0, warehouseSort:'arrival', warehouseSlot:'all', warehouseSkillOnly:false, level: 1, xp: 0, points: 0, attrs: { str:0, agi:0, int:0 }, contract:null, contractReady:false, skillCommission:null, lightArrowTransferred:false, bonds:{}, activePet:null, mastery:{}, autoSpells:[], spellPity:0, spellPityHits:0, stageCleared:0 };
+const initial = { classId:'knight',characters:{},gold: 0, transferMaterials:0, transferStones:0, gear: { weapon: 'dagger', armor: 'mail' }, bag: [], combatSound: true, warehouseLevel: 0, bagLevel:0, attributeResets:0, talents:{}, talentResets:0, warehouseSort:'arrival', warehouseSlot:'all', warehouseSkillOnly:false, level: 1, xp: 0, points: 0, attrs: { str:0, agi:0, int:0 }, contract:null, contractReady:false, contractBoard:[], skillCommission:null, lightArrowTransferred:false, bonds:{}, activePet:null, mastery:{}, autoSpells:[], spellPity:0, spellPityHits:0, stageCleared:0 };
 const skillCommissionReentryRuns=10;
 const skillCommissionFloorCount=6;
 function whole(value) { return Number.isSafeInteger(value) && value >= 0 ? value : 0; }
@@ -3118,9 +3135,10 @@ function load(record, fallback = structuredClone(initial)) {
         mastery: Object.fromEntries(Object.keys(abilities).filter(id=>Object.hasOwn(record.mastery ?? {},id)).map(id=>[id,{
           level:Math.min(maxMasteryLevel,Math.max(1,whole(record.mastery[id]?.level))),xp:whole(record.mastery[id]?.xp),
         }])),
-        contractReady:Object.hasOwn(contracts,record.contract)&&record.contractReady===true,
+        contractReady:false,
+        contractBoard:restoreBoard(record),
         autoSpells: [...new Set((Array.isArray(record.autoSpells) ? record.autoSpells : []).filter(id=>Object.hasOwn(abilities,id)))],
-        contract: Object.hasOwn(contracts,record.contract) ? record.contract : null,
+        contract:null,
         skillCommissionCooldown:Math.min(skillCommissionReentryRuns,whole(record.skillCommissionCooldown)),
         skillCommission: skillCommissionSpells.includes(record.skillCommission?.spell)
           ? {spell:record.skillCommission.spell, clears:Math.min(skillCommissionTarget,whole(record.skillCommission.clears))}
@@ -3149,7 +3167,7 @@ const existingCharacter = load(undefined, null);
 const save = existingCharacter ?? structuredClone(initial);
 let creatingCharacter=!existingCharacter;
 const characterFields=['gear','level','xp','points','attrs','talents','talentResets','attributeResets',
-  'stageCleared','mastery','autoSpells','contract','contractReady','skillCommission','lightArrowTransferred','spellPity','spellPityHits'];
+  'stageCleared','mastery','autoSpells','contract','contractReady','contractBoard','skillCommission','lightArrowTransferred','spellPity','spellPityHits'];
 function restartCharacter(restore) {
   const classId=save.classId;
   const backups=save.characterRestarts??{};
@@ -3161,6 +3179,7 @@ function restartCharacter(restore) {
   const next={
     ...save,
     ...Object.fromEntries(characterFields.map(field=>[field,structuredClone(target[field])])),
+    contractBoard:restoreBoard(target),
     characterRestarts:{...backups,[classId]:previous},
   };
   try {
@@ -3190,7 +3209,7 @@ function selectClass(id) {
   save.characters[save.classId]=structuredClone(Object.fromEntries(characterFields.map(key=>[key,save[key]])));
   const starter=characterClasses[id].starter;
   const stored=save.characters[id];
-  const next=load({...structuredClone(initial),gear:{weapon:starter,armor:characterClasses[id].starterArmor??'mail'},...stored,classId:id});
+  const next=load({...structuredClone(initial),gear:{weapon:starter,armor:characterClasses[id].starterArmor??'mail'},...stored,contractBoard:stored.contractBoard,classId:id});
   for(const key of characterFields)save[key]=next[key];
   save.bag.push(...next.bag);
   save.classId=id;
@@ -3931,25 +3950,106 @@ function moveEquipmentSkill(){
   render();
 }
 
-function renderCamp() {
-  const board = byId('camp-board');
-  board.replaceChildren(element('h3','委託'));
-  for (const [id,contract] of Object.entries(contracts)) {
-    const chosen = save.contract === id;
-    const row = element('div',null,'camp-option');
-    const ready=chosen&&save.contractReady;
-    const change=ready ? button('完成任務',`claim-contract:${id}`,true)
-      : button(chosen?'取消委託':'接受委託',`contract:${id}`);
-    change.disabled=phase!=='camp'||(save.contractReady&&!chosen);
-    row.append(element('strong',contract.name),element('p',contract.goal),
-      element('small',`獎勵 ${contract.xp} 經驗`),change);
-    if (chosen) {
-      row.classList.add('chosen');
-      const progress=ready ? contract.target : run?.[contract.metric]??0;
-      row.append(element('p',`${ready?'達標，待領獎勵':'已接取'} · ${Math.min(contract.target,progress)} / ${contract.target}`));
+function restoreBoard(record) {
+  const cards=[];
+  for(const raw of Array.isArray(record.contractBoard)?record.contractBoard:[]) {
+    const id=raw?.id;
+    if(!Object.hasOwn(contracts,id)||cards.some(card=>card.id===id))continue;
+    const task=contracts[id];
+    if(task.specific&&(routeStages[raw.stage]?.floors.length!==6||raw.stage>=record.stageCleared))continue;
+    const visited=Array.isArray(raw.visited)?[...new Set(raw.visited.filter(index=>routeStages[index]?.floors.length===6))]:[];
+    cards.push({id,stage:task.specific?raw.stage:null,visited,
+      progress:Math.min(task.target,task.metric==='distinct'?visited.length:whole(raw.progress)),amount:Math.max(1,whole(raw.amount))});
+    if(cards.length===3)break;
+  }
+  if(!Array.isArray(record.contractBoard)&&record.contractReady) {
+    const legacy={sweep:['record',6],survey:['scout',12],elite:['observe',20]};
+    if(Object.hasOwn(legacy,record.contract)){
+      const [id,amount]=legacy[record.contract];
+      cards.push({id,stage:null,visited:[],progress:contracts[id].target,amount});
+    }
+  }
+  return cards;
+}
+
+function fillBoard(exclude) {
+  const visited=routeStages.flatMap((stage,index)=>stage.floors.length===6&&index<save.stageCleared?[index]:[]);
+  const stages=visited.slice(-4);
+  let changed=false;
+  while(save.contractBoard.length<3){
+    const eligible=Object.keys(contracts).filter(id=>{
+      const task=contracts[id];
+      return id!==exclude&&!save.contractBoard.some(card=>card.id===id)
+        &&(!task.specific||stages.length)&&(task.metric!=='distinct'||visited.length>=task.target);
+    });
+    if(!eligible.length)break;
+    const id=eligible[Math.floor(Math.random()*eligible.length)],task=contracts[id];
+    const amount=task.reward==='xp'?Math.max(1,Math.round(xpGoal(save.level)*task.amount/100)):task.amount;
+    save.contractBoard.push({id,amount,progress:0,visited:[],stage:task.specific?stages[Math.floor(Math.random()*stages.length)]:null});
+    changed=true;
+  }
+  return changed;
+}
+
+function recordBoardExpedition(run) {
+  const completed=[];
+  const full=run.stage.floors.length===6&&run.cleared===6;
+  for(const card of save.contractBoard) {
+    const task=contracts[card.id];
+    if(card.progress>=task.target||card.stage!==null&&card.stage!==run.stageIndex)continue;
+    let progress=card.progress;
+    if(task.metric==='distinct'){
+      if(full&&!card.visited.includes(run.stageIndex))card.visited.push(run.stageIndex);
+      progress=card.visited.length;
+    }else if(task.metric==='full')progress+=Number(full);
+    else if(task.metric==='tripKills')progress=Math.max(progress,run.kills);
+    else if(task.metric==='tripFloors')progress=Math.max(progress,run.cleared);
+    else progress+=run[task.metric];
+    card.progress=Math.min(task.target,progress);
+    if(card.progress===task.target)completed.push(task.name);
+  }
+  return completed;
+}
+
+function renderBoardTasks(board) {
+  if(phase==='camp'&&!creatingCharacter&&fillBoard())persist();
+  board.append(element('h3','委託'));
+  for(const card of save.contractBoard){
+    const task=contracts[card.id],ready=card.progress>=task.target;
+    const row=element('div',null,ready?'camp-option chosen':'camp-option');
+    const rewardNames={gold:'金幣',shards:'靈魂石碎片',xp:'經驗'};
+    row.append(element('strong',task.name),
+      element('p',task.goal+(card.stage===null?'':' · '+routeStages[card.stage].name)),
+      element('small','獎勵 '+card.amount+' '+rewardNames[task.reward]),
+      element('p',(ready?'達標，待領獎勵':'進度')+' · '+card.progress+' / '+task.target));
+    if(ready){
+      const claim=button('完成任務','claim-contract:'+card.id,true);
+      claim.disabled=phase!=='camp';
+      row.append(claim);
     }
     board.append(row);
   }
+}
+
+function claimBoardTask(id) {
+  const card=save.contractBoard.find(entry=>entry.id===id);
+  const task=contracts[id];
+  if(!card||!task||card.progress<task.target)return;
+  if(task.reward==='gold')save.gold+=card.amount;
+  else if(task.reward==='shards')save.transferMaterials+=card.amount;
+  else awardExperience(card.amount);
+  const position=save.contractBoard.indexOf(card);
+  save.contractBoard.splice(position,1);
+  if(fillBoard(id))save.contractBoard.splice(position,0,save.contractBoard.pop());
+  persist();
+  log('完成委託「'+task.name+'」。');
+  render();
+}
+
+function renderCamp() {
+  const board=byId('camp-board');
+  board.replaceChildren();
+  renderBoardTasks(board);
   renderLightArrowTransfer(board);
   renderSkillTransfer(board);
   renderSkillCommission(board);
@@ -4744,7 +4844,6 @@ function render() {
       const {spell,clears}=save.skillCommission;
       detail += ` 技能委託：${abilities[spell].name}（${clears}/${skillCommissionTarget} 趟）。`;
     }
-    if(save.contract)detail+=save.contractReady?' 有委託已達標，可到任務看板完成。':` 本趟委託：${contracts[save.contract].name}。`;
   } else if (phase === 'combat') {
     detail = autoWalk ? '' : '點戰場上的地格移動。';
     actions.append(...equippedAbilities(save.gear,save.classId).filter(id=>!['magePassive','elementPassive'].includes(activeSpell(save.gear,id,save.classId).type)).map(id=>{
@@ -4845,8 +4944,6 @@ function finish(death, rescued = false) {
     save.transferMaterials+=materials;
     result.detail+=` 帶回 ${materials} 個靈魂石碎片。`;
   }
-  const contract = contracts[run.contract];
-  const reward = !death && contract && run[contract.metric] >= contract.target ? contract : null;
   const experience=run.xp;
   for(const [id,value] of Object.entries(run.masteryXp)) {
     const progress = save.mastery[id] ?? {level:1,xp:0};
@@ -4872,9 +4969,9 @@ function finish(death, rescued = false) {
       ? ' 指定技能委託已完成，可到任務看板領取裝備。'
       : ` 指定技能委託進度 ${skillTask.clears}/${skillCommissionTarget} 趟。`;
   }
-  if (reward) {
-    save.contractReady=true;
-    result.detail+=` 委託「${reward.name}」已達標，回村後可到任務看板領獎勵。`;
+  if(!death){
+    const completed=recordBoardExpedition(run);
+    if(completed.length)result.detail+=' 委託達標：'+completed.join('、')+'，可回村領獎。';
   }
   if (!death && run.pet) result.detail += ` ${pets[run.pet.id].name}取得 ${run.cleared} 點信賴。`;
   const levelsGained=awardExperience(experience);
@@ -5171,18 +5268,8 @@ document.addEventListener('click', event => {
       save.mastery[index] = {level:progress.level+1,xp:progress.xp-cost};
       persist();
       renderSpells();
-    } else if (action==='claim-contract'&&save.contractReady&&save.contract===index&&Object.hasOwn(contracts,index)) {
-      const contract=contracts[index];
-      save.contract=null;
-      save.contractReady=false;
-      const levelsGained=awardExperience(contract.xp);
-      persist();
-      log(`完成委託「${contract.name}」，獲得 ${contract.xp} 經驗。${levelsGained?`升到等級 ${save.level}。`:''}`);
-      render();
-    } else if (action==='contract'&&!save.contractReady&&Object.hasOwn(contracts,index)) {
-      save.contract=save.contract===index ? null : index;
-      persist();
-      render();
+    } else if (action==='claim-contract') {
+      claimBoardTask(index);
     } else if (action === 'accept-skill-commission' && !save.skillCommission && !save.skillCommissionCooldown) {
       const spell=byId('skill-commission-spell')?.value;
       if (!skillCommissionSpells.includes(spell) || !spellClassAllowed(abilities[spell],save.classId)) return;
@@ -5291,7 +5378,7 @@ document.addEventListener('click', event => {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0];
       const stats = characterStats(save.gear,save.attrs,selectedTalents(),save.classId,save.mastery);
       run = { seed, stage, stageIndex, replay:stageIndex<save.stageCleared, bagWidth:expeditionBagWidth(), classId:save.classId, heroSprite:activeHeroSprite(), talents:selectedTalents(), stats, hp:stats.maxHp, mp:stats.maxMp, potionUses:rules.potionUses, foundValue:0, bag:[], pending:[], xp:0,
-        kills:0, elites:0, cleared:0, spellPity:save.spellPity, spellPityHits:save.spellPityHits, mastery:save.mastery, masteryXp:{}, contract:save.contractReady ? null : save.contract, pet:save.activePet ? {id:save.activePet,bond:save.bonds[save.activePet]} : null };
+        kills:0, elites:0, cleared:0, spellPity:save.spellPity, spellPityHits:save.spellPityHits, mastery:save.mastery, masteryXp:{}, pet:save.activePet ? {id:save.activePet,bond:save.bonds[save.activePet]} : null };
       play(true);
       enter(0);
     } else if (action === 'equip' || action === 'equip-ring2' || action === 'equip-offhand' || action === 'sell') {
