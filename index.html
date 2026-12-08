@@ -3696,13 +3696,14 @@ function updateMeters() {
   const stats = run?.stats ?? characterStats(save.gear,save.attrs,selectedTalents(),save.classId);
   for (const [id, max] of [['hp',stats.maxHp],['mp',usableMana(stats)]]) {
     const value = run?.[id] ?? max;
+    const shownValue = Math.ceil(value), shownMax = Math.ceil(max);
     byId(id).max = max;
     byId(id).value = value;
-    byId(id + '-text').textContent = `${value} / ${max}` + (id==='hp'&&run?.holyBarrier>0 ? ` · 結界 ${run.holyBarrier}` : '');
+    byId(id + '-text').textContent = `${shownValue} / ${shownMax}` + (id==='hp'&&run?.holyBarrier>0 ? ` · 結界 ${Math.ceil(run.holyBarrier)}` : '');
     const paperMeter=byId('doll-'+id);
     paperMeter.max=max;
     paperMeter.value=value;
-    byId('doll-'+id+'-text').textContent=`${value}/${max}`;
+    byId('doll-'+id+'-text').textContent=`${shownValue}/${shownMax}`;
     byId(id).setAttribute('aria-label', id === 'hp' ? '生命' : '法力');
   }
   const experiencePercent=save.level>=maxCharacterLevel?100:Math.min(100,100*save.xp/xpGoal(save.level));
