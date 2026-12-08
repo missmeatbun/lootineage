@@ -388,6 +388,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation}
   html{overflow:hidden}
   body{position:fixed;inset:0;overflow:auto}
 }
+.skill-transfer-card{min-width:0;overflow-wrap:anywhere}.skill-transfer-card select,.skill-transfer-card button{box-sizing:border-box;min-width:0;max-width:100%}.skill-transfer-card select{width:100%;text-overflow:ellipsis}.skill-transfer-card button{white-space:normal}@media(max-width:560px){.skill-transfer-card button{width:100%}}
 </style>
 </head>
 <body>
@@ -3062,6 +3063,8 @@ const warehouseComparators={
 };
 
 const initial = { classId:'knight',characters:{},gold: 0, transferMaterials:0, transferStones:0, gear: { weapon: 'dagger', armor: 'mail' }, bag: [], combatSound: true, warehouseLevel: 0, bagLevel:0, attributeResets:0, talents:{}, talentResets:0, warehouseSort:'arrival', warehouseSlot:'all', warehouseSkillOnly:false, level: 1, xp: 0, points: 0, attrs: { str:0, agi:0, int:0 }, contract:null, contractReady:false, skillCommission:null, lightArrowTransferred:false, bonds:{}, activePet:null, mastery:{}, autoSpells:[], spellPity:0, spellPityHits:0, stageCleared:0 };
+const skillCommissionReentryRuns=10;
+const skillCommissionFloorCount=6;
 function whole(value) { return Number.isSafeInteger(value) && value >= 0 ? value : 0; }
 function load(record, fallback = structuredClone(initial)) {
   try {
@@ -3111,6 +3114,7 @@ function load(record, fallback = structuredClone(initial)) {
         contractReady:Object.hasOwn(contracts,record.contract)&&record.contractReady===true,
         autoSpells: [...new Set((Array.isArray(record.autoSpells) ? record.autoSpells : []).filter(id=>Object.hasOwn(abilities,id)))],
         contract: Object.hasOwn(contracts,record.contract) ? record.contract : null,
+        skillCommissionCooldown:Math.min(skillCommissionReentryRuns,whole(record.skillCommissionCooldown)),
         skillCommission: skillCommissionSpells.includes(record.skillCommission?.spell)
           ? {spell:record.skillCommission.spell, clears:Math.min(skillCommissionTarget,whole(record.skillCommission.clears))}
           : null,
@@ -3780,6 +3784,8 @@ function renderSkillCommission(board) {
       cancel.disabled=phase!=='camp';
       row.append(cancel);
     }
+  } else if(save.skillCommissionCooldown>0) {
+    row.append(element('p','再完整通關並安全撤離 '+save.skillCommissionCooldown+' 趟六層遠征後，可接下一次委託。'));
   } else {
     const label=element('label','指定技能 ');
     const select=element('select');
@@ -3862,7 +3868,7 @@ function moveLightArrow(){
   render();
 }
 function renderSkillTransfer(board){
-  const row=element('div',null,'camp-option');
+  const row=element('div',null,'camp-option skill-transfer-card');
   row.append(element('strong','技能轉移'),element('p',`轉移石 ${save.transferStones} 顆。消耗一顆，把一個技能移到符合條件、沒有技能的裝備。可向村莊商人兌換。`));
   board.append(row);
   const entries=equipmentTransferEntries();
@@ -4854,6 +4860,10 @@ function finish(death, rescued = false) {
     const next=routeStages[save.stageCleared];
     result.detail += next ? ` 已開放${next.name}。` : ' 已打通目前所有可玩的主線獵場。';
   }
+  if(!death && run.stage.floors.length===skillCommissionFloorCount && run.cleared===skillCommissionFloorCount && save.skillCommissionCooldown>0){
+    save.skillCommissionCooldown--;
+    result.detail+=save.skillCommissionCooldown ? ' 指定技能委託還需完整通關 '+save.skillCommissionCooldown+' 趟。' : ' 已可接取下一次指定技能委託。';
+  }
   const skillTask=save.skillCommission;
   if (!death && run.cleared===run.stage.floors.length && skillTask && skillTask.clears<skillCommissionTarget) {
     skillTask.clears++;
@@ -5172,7 +5182,7 @@ document.addEventListener('click', event => {
       save.contract=save.contract===index ? null : index;
       persist();
       render();
-    } else if (action === 'accept-skill-commission' && !save.skillCommission) {
+    } else if (action === 'accept-skill-commission' && !save.skillCommission && !save.skillCommissionCooldown) {
       const spell=byId('skill-commission-spell')?.value;
       if (!skillCommissionSpells.includes(spell) || !spellClassAllowed(abilities[spell],save.classId)) return;
       save.skillCommission={spell,clears:0};
@@ -5190,6 +5200,7 @@ document.addEventListener('click', event => {
       save.bag.push(id);
       log(`委託獎勵已入庫：${items[id].name} · ${abilities[items[id].ability].name}。`);
       save.skillCommission=null;
+      save.skillCommissionCooldown=skillCommissionReentryRuns;
       persist();
       render();
     } else if (action === 'pet' && Object.hasOwn(pets,index)) {
