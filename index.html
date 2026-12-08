@@ -400,7 +400,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation}
 </style>
 </head>
 <body>
-<header><div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>Lootineage</h1></div></div><div class="header-right"><span id="gold"></span><button id="sound" aria-label="切換音效" aria-pressed="false">♫</button></div></header>
+<header><div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>Lootineage</h1></div></div><div class="header-right"><button id="sound" aria-label="切換音效" aria-pressed="false">♫</button></div></header>
 <main>
 <section class="expedition" aria-labelledby="location">
 <div class="section-head"><div><div class="eyebrow" id="depth"></div><h2 id="location"></h2></div><div class="steps" id="steps" aria-label="樓層進度"></div></div>
@@ -4604,10 +4604,17 @@ function renderSupplyBag() {
     }
     list.append(section);
   }
-  const materials=element('section',null,'supply-section');
-  materials.append(element('h3','材料'),element('p','靈魂石碎片 ×'+save.transferMaterials),
-    element('p','技能轉移石 ×'+save.transferStones));
-  list.append(materials);
+  const pouch=element('section',null,'supply-section');
+  pouch.append(element('h3','金幣與材料'));
+  const coin={name:'金幣',iconUrl:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABYAAAAVCAYAAABCIB6VAAAD6ElEQVR4nH2UIXDjOBSGvwQpTGYWq6DCHJawGvpYy9pDm2OBbVFz6Lpsl7WL2rIWXcs20MtSFrMKqkxmFotYb+RM53p7u6sZZZxM/L//ffqf4BdLCF7TllK85vlup++/eudtDX8maPbE61ElOF9Irq81Dw8FX79qPp1IjipeqyoV+nmR/wlLyeu0gKqMHFSCkxOFoqOzFhE8i3PN9d8Fl5eak7mkKH7cxfB70aMDyXKeBHNGAm5vtvgwAVHS2Bk3t4rVPQjvmR9Eri8liyPB9+6H70Xn8z1OlyWmNNgGrNMQM1rnCb5D9P/cEqLE+gprI4rIyYVhscj/Iz58Y1qWkg8fFFvveLxxOK/S7+xp1W+VZSgpMcYQu5ZN0+DjAdaBUprjA0U1E7xheROmLAQjPLbp2KKQ2c7f02ZD6zu6rsNax93NPUTQJidGz5YD1rVHRMekAJ2/c1yWOdXxjG2A5jljJGRfTWQSMzYczY85PJ5TVhXLk08IIWhtg94ThGDpfEEXYH8mKcY718PE9vwDbDvHUz1CqcieFgTfEn2g2JvQrJ+p6xWb5olNs8IUFaiKyAxtKmJoaaxCa5gVOwLD9KHGkeA8CMl0VjDWmjxLrUIbPM7at3zTeo8YwbSYITKFlBmIiBAFSNGbEj2KCN1zpLGRXJm+zXrdEGPG4vwSKRVSZXQxoLTEFAUJ8sTkKAkqE0yKgkjCA6GLvaFhBDIl+sOKMeKc6w9H7Rnq1R1PzWb3kvfE9DQaobWmCy316oHQ+b6QzhXSjNFGpsYZhsAAeuD9tk1DFzt863DuhZQVlSsWi0WfilW9oq5rlstTcpX1hoSQ+NYTE7aXsHOc2HVx10IIgdm0JJMjGrsmxg6pJE1jWa8t1f5RjyLF7HR+xKzQvVtrLW3XIvGELiWFQS+8qgPTUiKE7xmX5T7lfokPAec8XdhlOEWqnJV98YQjreB9z78wSVSxsfHfHP/5MdKGDGME9iVS1y8QBdOiIHgLW8d0kuPsN66Wjzzcr7lbNTSuY21fUDLHTDqcjzw+vhOOkcHpqU03C1LuJi6xHgmBmUzQ2mDdSz+BZpLGWhO3HetvTz3fhCOLI27uHSGmM3t3CTVNHFzdvKDNune+BR4e65Te/i5IokJkWGf7A3xcfUMbQyYDs988FzeO2/s4+OG1+eULg1WaPr1mUuh+hL33fQq83/GO28ikmPDX8gQRPeV4xaflE58/x19f9GdndnDxMUBm0WrVj+l0NsaMc8qqoJhojHbo/A4hAvMLwdnHOHhD8FPhtFJLh4cNV1ctdvOE1huqA0dROkzxjGs7Dv9o+f3UcnsbBz/S+AcPWQJ9/fUKjAAAAABJRU5ErkJggg=="};
+  const supplies=[[coin,save.gold],[items['skill-transfer-material'],save.transferMaterials],
+    [items['skill-transfer-stone'],save.transferStones]];
+  for(const [item,count] of supplies){
+    const row=element('div',null,'supply-row');
+    row.append(gearIcon(item),element('span',item.name),element('strong',count.toLocaleString('zh-TW')));
+    pouch.append(row);
+  }
+  list.prepend(pouch);
 }
 
 function addSupplyBag() {
@@ -4768,7 +4775,6 @@ function render() {
   byId('floor-hud-depth').textContent=combat ? `第 ${run.index+1} 層` : '';
   canvas.setAttribute('aria-label',run?'遠征戰場':'說話之島村莊地圖');
   renderReport();
-  byId('gold').textContent = `◈ ${save.gold} 金幣`;
   byId('sound').setAttribute('aria-pressed', String(save.combatSound));
   byId('sound').textContent = save.combatSound ? '♫' : '♩';
   byId('depth').textContent = run ? `${run.stage.name} · 第 ${run.index+1} 層` : '第一階段 · 村莊';
