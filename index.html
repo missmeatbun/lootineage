@@ -389,6 +389,13 @@ html,body{overscroll-behavior:none;touch-action:manipulation}
   body{position:fixed;inset:0;overflow:auto}
 }
 .skill-transfer-card{min-width:0;overflow-wrap:anywhere}.skill-transfer-card select,.skill-transfer-card button{box-sizing:border-box;min-width:0;max-width:100%}.skill-transfer-card select{width:100%;text-overflow:ellipsis}.skill-transfer-card button{white-space:normal}@media(max-width:560px){.skill-transfer-card button{width:100%}}
+
+.update-notice{position:fixed;z-index:20;top:env(safe-area-inset-top,0px);left:0;right:0;overflow:hidden;padding:8px 12px;background:#30251d;color:#ffe1a3;border-bottom:1px solid #806248;font-size:13px;text-align:center}
+.update-notice[hidden],.update-notice button[hidden]{display:none!important}
+.update-notice button{margin-inline-start:8px}
+.update-notice.scrolling span{display:inline-block;white-space:nowrap;animation:update-marquee 13s linear infinite}
+@keyframes update-marquee{from{transform:translateX(65vw)}to{transform:translateX(-65vw)}}
+@media(prefers-reduced-motion:reduce){.update-notice.scrolling span{animation:none;white-space:normal}}
 </style>
 </head>
 <body>
@@ -5456,5 +5463,61 @@ if(creatingCharacter)showCharacterCreation();
 requestAnimationFrame(frame);
 
 })();
+
+function watchGameUpdates() {
+  if(location.protocol!=='https:'||location.hostname!=='missmeatbun.github.io')return;
+  const currentScript=document.currentScript.textContent;
+  const currentStyle=document.querySelector('style').textContent;
+  const notice=element('aside',null,'update-notice');
+  notice.hidden=true;
+  const message=element('span');
+  message.setAttribute('role','status');
+  const update=button('重新載入新版','');
+  notice.append(message,update);
+  document.body.append(notice);
+  const url=new URL(location.href);
+  url.hash='';
+  url.search='';
+  let available=false, checking=false, previousTag=null, lastCheck=0;
+  function refreshNotice(){
+    if(!available)return;
+    const inVillage=phase==='camp';
+    const text=inVillage?'新版已發布，可以更新。':'新版已發布，請在本趟冒險結束後回村更新。';
+    if(message.textContent!==text)message.textContent=text;
+    update.hidden=!inVillage;
+    notice.classList.toggle('scrolling',!inVillage);
+    notice.hidden=false;
+  }
+  update.addEventListener('click',()=>{
+    if(phase==='camp')location.reload();
+  });
+  async function check(){
+    if(available||checking||document.hidden||Date.now()-lastCheck<30_000)return;
+    checking=true;
+    lastCheck=Date.now();
+    try{
+      const head=await fetch(url,{method:'HEAD',cache:'no-store'});
+      if(!head.ok)return;
+      const tag=head.headers.get('etag')??head.headers.get('last-modified');
+      if(tag&&tag===previousTag)return;
+      const response=await fetch(url,{cache:'no-store'});
+      if(!response.ok)return;
+      const published=(await response.text()).replaceAll('\r\n','\n');
+      if(!published.includes(currentScript)||!published.includes(currentStyle)){
+        available=true;
+        refreshNotice();
+      }
+      previousTag=tag;
+    }catch{
+      // A temporary network failure must not interrupt the expedition.
+    }finally{checking=false;}
+  }
+  window.setInterval(check,120_000);
+  document.addEventListener('visibilitychange',check);
+  window.setInterval(refreshNotice,1000);
+  void check();
+}
+
+watchGameUpdates();
 </script>
 </body></html>
