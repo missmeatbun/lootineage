@@ -379,10 +379,18 @@ body[data-phase="combat"] .adventurer-nav{order:4}
 .supply-row>strong,.supply-row>button{white-space:nowrap}
 .supply-row>small{grid-column:2/-1;grid-row:2}
 .supply-row>button{grid-column:4;grid-row:1;padding:3px 6px}.supply-section p{margin:5px 0}.adventurer-nav .shop-icon-bag{width:30px;height:29px;image-rendering:pixelated;background:none;border:0}.attribute-allocation input{width:4.5rem;min-width:0;font-size:16px;color:inherit;background:#251c17;border:1px solid #80694a;padding:4px}.attribute-allocation p{margin:8px 0}.attribute-allocation button{margin:6px 0}
+
+/* Keep mobile scrolling inside the game so it cannot pull down the browser page. */
+html,body{overscroll-behavior:none;touch-action:manipulation}
+.game-dialog,.creation-dialog{overscroll-behavior:contain}
+@media(pointer:coarse){
+  html{overflow:hidden}
+  body{position:fixed;inset:0;overflow:auto}
+}
 </style>
 </head>
 <body>
-<header><div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>Lootineage</h1><span>灰燼邊境</span></div></div><div class="header-right"><span id="gold"></span><button id="sound" aria-label="切換音效" aria-pressed="false">♫</button></div></header>
+<header><div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>Lootineage</h1></div></div><div class="header-right"><span id="gold"></span><button id="sound" aria-label="切換音效" aria-pressed="false">♫</button></div></header>
 <main>
 <section class="expedition" aria-labelledby="location">
 <div class="section-head"><div><div class="eyebrow" id="depth"></div><h2 id="location"></h2></div><div class="steps" id="steps" aria-label="樓層進度"></div></div>
