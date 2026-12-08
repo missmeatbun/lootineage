@@ -397,6 +397,11 @@ html,body{overscroll-behavior:none;touch-action:manipulation}
 @keyframes update-marquee{0%,16%{transform:translateX(0)}75%,100%{transform:translateX(-100%)}}
 @media(prefers-reduced-motion:reduce){.update-notice.scrolling span{animation:none;white-space:normal}}
 @media(pointer:coarse){body{overflow-x:hidden}header{flex-wrap:wrap}.header-right{flex-wrap:wrap;gap:6px}.header-right button{white-space:nowrap}}
+
+/* A large source sprite must never enlarge the grid track inside its icon frame. */
+:is(.weapon-icon,.armor-picture){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-width:0;min-height:0;box-sizing:border-box}
+:is(.weapon-icon,.armor-picture)>img{min-width:0;min-height:0;box-sizing:border-box}
+:is(.item-icon,.bag-weapon-icon,.doll-icon,.shop-icon):is(.weapon-icon,.armor-picture){overflow:hidden}
 </style>
 </head>
 <body>
