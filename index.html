@@ -1002,7 +1002,12 @@ body button:is([data-action="close-dialog"],.lineage-close):is(:hover,:active,:f
   body[data-phase="camp"] .expedition > .battlefield {
     background:#3b3b46 var(--lineage-pc-stone) repeat;
   }
-  body[data-phase="camp"] .expedition > .battlefield canvas {top:0;transform:translateX(-50%)}
+  body[data-phase="camp"] .expedition > .battlefield canvas {
+    inset:0;
+    width:100%;
+    height:100%;
+    transform:none;
+  }
 }
 </style>
 </head>
