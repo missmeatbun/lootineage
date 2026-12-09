@@ -989,6 +989,21 @@ body button:is([data-action="close-dialog"],.lineage-close):is(:hover,:active,:f
  border:1px solid #8a806b;padding:1px 2px;
 }
 #doll-allocation .attribute-stepper button.ivory-action{min-height:26px}
+@media (max-width: 760px) and (orientation: portrait) {
+  body {margin:0 auto;height:100dvh}
+  body[data-phase="camp"] {--village-height:100dvh;--village-offset:0px}
+  body .expedition > .battlefield {display:block;overflow:hidden}
+  body .expedition > .battlefield canvas {
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+  }
+  body[data-phase="camp"] .expedition > .battlefield {
+    background:#3b3b46 var(--lineage-pc-stone) repeat;
+  }
+  body[data-phase="camp"] .expedition > .battlefield canvas {top:0;transform:translateX(-50%)}
+}
 </style>
 </head>
 <body>
