@@ -402,6 +402,9 @@ html,body{overscroll-behavior:none;touch-action:manipulation}
 :is(.weapon-icon,.armor-picture){grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);min-width:0;min-height:0;box-sizing:border-box}
 :is(.weapon-icon,.armor-picture)>img{min-width:0;min-height:0;box-sizing:border-box}
 :is(.item-icon,.bag-weapon-icon,.doll-icon,.shop-icon):is(.weapon-icon,.armor-picture){overflow:hidden}
+.warehouse-bulk-sale{margin:8px 0;padding:8px;border:1px solid var(--line)}.warehouse-bulk-sale summary{cursor:pointer;color:var(--gold)}.warehouse-bulk-sale fieldset{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;padding:6px;border:1px solid var(--line);min-inline-size:0}.warehouse-bulk-sale label{display:inline-flex;align-items:center;gap:4px}.warehouse-bulk-sale p{margin:8px 0}
+
+.adventurer-nav{grid-template-columns:repeat(7,minmax(0,1fr))}.adventurer-nav .shop-icon-anvil{width:30px;height:29px;background:none;border:0}.skill-transfer-card select+button{margin-top:6px}
 </style>
 </head>
 <body>
@@ -2629,6 +2632,7 @@ function drawRouteMob(ctx,id,x,y,{heading,action,frame}) {
 const villageMap = new Image();
 villageMap.src = villageMapSource;
 const villageServices = [
+  { x:279, y:183, label:'工匠', action:'open-artisan', area:[255,148,303,191] },
   { x:213, y:166, label:'傳送師', action:'open-expedition', area:[190,130,237,177] },
   { x:60, y:123, label:'倉庫', action:'open-equipment', area:[18,55,91,130] },
   { x:125, y:98, label:'任務看板', action:'open-camp', area:[92,27,175,106] },
@@ -2836,7 +2840,13 @@ class PixelWorld {
     this.ctx.font='bold 10px "Microsoft JhengHei", sans-serif';
     this.ctx.textAlign='center';
     if (guideImage.naturalWidth) this.ctx.drawImage(guideImage,205,138);
-    for (const {x,y,label} of villageServices) {
+    for (const {x,y,label,action} of villageServices) {
+      if(action==='open-artisan'){
+        this.box('#211819',x-9,y-25,18,4);
+        this.box('#b3a18b',x-8,y-25,16,2);
+        this.box('#6d6f76',x-4,y-22,8,5);
+        this.box('#211819',x-7,y-17,14,3);
+      }
       this.box('#25251ee8',x-label.length*5-2,y-10,label.length*10+4,13);
       this.ctx.fillStyle='#efe0ba';
       this.ctx.fillText(label,x,y);
@@ -3661,7 +3671,7 @@ function itemRow(id, kind, index) {
       row.append(second);
     }
     if(canDualWield(save.gear,save.classId,id))row.append(button('裝備到副手',`equip-offhand:${index}`));
-    row.append(button('強化',`enhance-open:bag:${index}`),button(`售 ${item.value}`,`sell:${index}`));
+    row.append(button(`售 ${item.value}`,`sell:${index}`));
   }
   if (!scroll && (kind==='pending' || kind==='bag')) row.append(equipmentComparison(id));
   return row;
@@ -3847,7 +3857,7 @@ function lightArrowTransferSource(entries){
 }
 function renderLightArrowTransfer(board){
   if(save.classId!=='mage')return;
-  const row=element('div',null,'camp-option');
+  const row=element('div',null,'camp-option skill-transfer-card');
   row.append(element('strong','光箭轉移'));
   board.append(row);
   if(save.lightArrowTransferred){
@@ -3897,9 +3907,11 @@ function moveLightArrow(){
   persist();
   render();
 }
+const skillTransferFees={common:500,forged:600,rare:800,epic:1000,relic:2000};
+const skillTransferFee=item=>skillTransferFees[item.quality??'common'];
 function renderSkillTransfer(board){
   const row=element('div',null,'camp-option skill-transfer-card');
-  row.append(element('strong','技能轉移'),element('p',`轉移石 ${save.transferStones} 顆。消耗一顆，把一個技能移到符合條件、沒有技能的裝備。可向村莊商人兌換。`));
+  row.append(element('strong','技能轉移'),element('p',`轉移石 ${save.transferStones} 顆。轉移消耗 1 顆轉移石，另收接收裝備的品質費用。`));
   board.append(row);
   const entries=equipmentTransferEntries();
   const source=element('select'),target=element('select');
@@ -3920,6 +3932,13 @@ function renderSkillTransfer(board){
     if(skill)source.append(option(asLabel(entry)+' · '+skill.name,String(index)));
   });
   const move=button('使用轉移石','transfer-equipment-skill',true);
+  const cost=element('p');
+  const showCost=()=>{
+    const entry=target.value===''?null:entries[Number(target.value)];
+    const fee=entry?skillTransferFee(items[entry.id]):null;
+    cost.textContent=fee===null?'白 500 · 藍 600 · 紫 800 · 黃 1,000 · 紅 2,000 金幣':'所需金幣 '+fee.toLocaleString('zh-TW')+'／持有 '+save.gold.toLocaleString('zh-TW');
+    move.disabled=phase!=='camp'||save.transferStones<1||fee===null||save.gold<fee;
+  };
   const updateTargets=()=>{
     target.replaceChildren(option('選擇接收技能的裝備'));
     const from=source.value===''?null:entries[Number(source.value)];
@@ -3927,13 +3946,13 @@ function renderSkillTransfer(board){
       if(from&&transferEquipmentSkill(from.id,entry.id))target.append(option(asLabel(entry),String(index)));
     });
     target.disabled=source.disabled||target.options.length===1;
-    move.disabled=phase!=='camp'||save.transferStones<1||target.value==='';
+    showCost();
   };
   source.disabled=phase!=='camp'||source.options.length===1;
   source.addEventListener('change',updateTargets);
-  target.addEventListener('change',()=>{move.disabled=phase!=='camp'||save.transferStones<1||target.value==='';});
+  target.addEventListener('change',showCost);
   updateTargets();
-  row.append(source,target,move);
+  row.append(source,target,cost,move);
 }
 function moveEquipmentSkill(){
   if(save.transferStones<1)return;
@@ -3942,15 +3961,18 @@ function moveEquipmentSkill(){
   const entries=equipmentTransferEntries();
   const source=entries[Number(sourceValue)],target=entries[Number(targetValue)];
   if(!source||!target)return;
+  const fee=skillTransferFee(items[target.id]);
+  if(save.gold<fee)return;
   const result=transferEquipmentSkill(source.id,target.id);
   if(!result)return;
   const name=(knightPassives[result.skill]??abilities[result.skill]).name;
-  if(!confirm(`消耗 1 顆轉移石，把「${name}」從「${items[source.id].name}」移到「${items[target.id].name}」？`))return;
+  if(!confirm(`消耗 1 顆轉移石與 ${fee.toLocaleString('zh-TW')} 金幣，把「${name}」從「${items[source.id].name}」移到「${items[target.id].name}」？`))return;
   for(const [entry,id] of [[source,result.source],[target,result.target]]){
     const storage=typeof entry.position==='number'?save.bag:save.gear;
     storage[entry.position]=id;
   }
   save.transferStones--;
+  save.gold-=fee;
   persist();
   log(`已將「${name}」轉移至${items[result.target].name}。`);
   render();
@@ -4052,12 +4074,61 @@ function claimBoardTask(id) {
   render();
 }
 
+function renderArtisan() {
+  const body=byId('artisan-services');
+  body.replaceChildren();
+  const section=element('div',null,'camp-option skill-transfer-card');
+  section.append(element('strong','裝備強化'));
+  const picker=element('select');
+  picker.setAttribute('aria-label','選擇要強化的裝備');
+  const placeholder=element('option','選擇要強化的裝備');
+  placeholder.value='';
+  picker.append(placeholder);
+  const entries=equipmentTransferEntries();
+  for(const [index,entry] of entries.entries()){
+    if(!enhancementType(items[entry.id]))continue;
+    const option=element('option',entry.label+' · '+items[entry.id].name);
+    option.value=String(index);
+    picker.append(option);
+  }
+  const upgrade=button('強化裝備','',true);
+  upgrade.disabled=true;
+  picker.addEventListener('change',()=>{upgrade.disabled=picker.value==='';});
+  upgrade.addEventListener('click',()=>{
+    const entry=picker.value===''?null:entries[Number(picker.value)];
+    if(phase==='camp'&&entry)openEnhancement(typeof entry.position==='number'?'bag':'gear',entry.position);
+  });
+  section.append(picker,upgrade);
+  body.append(section);
+  renderLightArrowTransfer(body);
+  renderSkillTransfer(body);
+}
+
+function addArtisan() {
+  const nav=button('','open-artisan');
+  nav.append(shopIcon('anvil'),element('span','工匠','nav-label'));
+  nav.setAttribute('aria-haspopup','dialog');
+  nav.setAttribute('aria-controls','artisan-dialog');
+  document.querySelector('.adventurer-nav').append(nav);
+  const dialog=element('dialog',null,'game-dialog character-dialog');
+  dialog.id='artisan-dialog';
+  dialog.setAttribute('aria-labelledby','artisan-title');
+  const title=element('h2','工匠');
+  title.id='artisan-title';
+  const heading=element('div',null,'dialog-heading');
+  const close=button('×','close-dialog');
+  close.setAttribute('aria-label','關閉工匠');
+  heading.append(title,close);
+  const body=element('div',null,'character-body');
+  body.id='artisan-services';
+  dialog.append(heading,body);
+  document.body.append(dialog);
+}
+
 function renderCamp() {
   const board=byId('camp-board');
   board.replaceChildren();
   renderBoardTasks(board);
-  renderLightArrowTransfer(board);
-  renderSkillTransfer(board);
   renderSkillCommission(board);
 }
 function equippedSkillIcon(id,name,stacks){
@@ -4364,7 +4435,7 @@ function inspectDollSlot() {
   if(id){
     details.append(itemRow(id));
     const slot=activeDollSlot;
-    if(phase==='camp')details.append(button('強化穿戴裝備','enhance-open:gear:'+slot));
+
   }
   else {
     const text=activeDollSlot==='offhand' && items[save.gear.weapon].twoHanded
@@ -4403,6 +4474,7 @@ function renderDoll() {
   inspectDollSlot();
 }
 const shopIconPixels={
+  anvil:['................','................','................','..ssssssssss....','.phhhhhhhhhspo..','..psssssssspo...','....ossssoo.....','.....osso.......','.....osso.......','....osssso......','...osssssso.....','...oooooooo.....'],
   talentGuard:[
     '...ooooooooo....','...orrhhhrro....','...orrhhhrro....','...orrhhhrro....',
     '...orrhhhrro....','...orhhhhhro....','....orhphro.....','....orhphro.....',
@@ -4694,9 +4766,67 @@ function renderAttributeAllocation() {
   return form;
 }
 
+function renderBulkSale() {
+  const panel=element('details',null,'warehouse-bulk-sale');
+  panel.append(element('summary','一鍵售出'));
+  const options=element('fieldset');
+  options.append(element('legend','出售品質'));
+  const selected=new Set();
+  function checkbox(text,checked=false) {
+    const label=element('label');
+    const input=element('input');
+    input.type='checkbox';
+    input.checked=checked;
+    label.append(input,element('span',text));
+    return {label,input};
+  }
+  for(const quality of rarityOrder) {
+    const {label,input}=checkbox(rarities[quality].name);
+    input.addEventListener('change',()=>{
+      if(input.checked)selected.add(quality);
+      else selected.delete(quality);
+      refresh();
+    });
+    options.append(label);
+  }
+  const keep=checkbox('保留技能裝備',true);
+  keep.input.addEventListener('change',refresh);
+  const status=element('p');
+  status.setAttribute('aria-live','polite');
+  const sell=button('一鍵售出','',true);
+  function quote() {
+    let count=0,total=0;
+    const kept=save.bag.filter(id=>{
+      const item=items[id];
+      if(!Object.hasOwn(slots,item.slot)||!selected.has(item.quality??'common')
+        ||(keep.input.checked&&(item.ability||item.passive)))return true;
+      count++;
+      total+=item.value;
+      return false;
+    });
+    return {count,total,kept};
+  }
+  function refresh() {
+    const {count,total}=quote();
+    status.textContent=selected.size?`${count} 件 · ${total.toLocaleString('zh-TW')} 金幣`:'請勾選要出售的品質。';
+    sell.disabled=phase!=='camp'||count===0;
+  }
+  sell.addEventListener('click',()=>{
+    if(phase!=='camp')return;
+    const {count,total,kept}=quote();
+    if(!count||!confirm(`確定出售 ${count} 件裝備，獲得 ${total.toLocaleString('zh-TW')} 金幣？`))return;
+    save.bag=kept;
+    save.gold+=total;
+    persist();
+    log(`售出 ${count} 件裝備，獲得 ${total.toLocaleString('zh-TW')} 金幣。`);
+    render();
+  });
+  panel.append(options,keep.label,status,sell);
+  refresh();
+  return panel;
+}
+
 function renderWarehouse(inventory) {
-  const upgrade=button(`擴充 +${rules.warehouseStep} 件 · ${warehouseUpgradeCost()} 金幣`,'upgrade-warehouse');
-  upgrade.disabled=save.gold<warehouseUpgradeCost();
   const toolbar=element('div',null,'warehouse-toolbar');
   const list=element('div');
   const controls=[
@@ -4733,8 +4863,8 @@ function renderWarehouse(inventory) {
   });
   const skillFilter=element('label',null,'warehouse-control warehouse-skill-filter');
   skillFilter.append(skillOnly,element('span','只看帶技能裝備'));
-  toolbar.append(upgrade,...controls,skillFilter);
-  inventory.append(element('div',`村莊倉庫 · ${warehouseCount()} / ${warehouseCapacity()} 件`,'bag-title'),toolbar,list);
+  toolbar.append(...controls,skillFilter);
+  inventory.append(element('div',`村莊倉庫 · ${warehouseCount()} / ${warehouseCapacity()} 件`,'bag-title'),toolbar,renderBulkSale(),list);
   warehouseItems(list);
 }
 const preparationHints={
@@ -4798,6 +4928,7 @@ function render() {
   renderSpells();
   renderShop();
   if(byId('supply-dialog').open)renderSupplyBag();
+  if(byId('artisan-dialog').open)renderArtisan();
   if (byId('talent-dialog').open) renderTalents();
   const profile = byId('profile');
   profile.replaceChildren(element('strong',save.level>=maxCharacterLevel ? `等級 ${save.level} · 已達上限` : `等級 ${save.level} · 經驗 ${save.xp} / ${xpGoal(save.level)}`));
@@ -5224,6 +5355,11 @@ document.addEventListener('click', event => {
     byId('talent-dialog').showModal();
     return;
   }
+  if (action==='open-artisan'&&phase==='camp') {
+    renderArtisan();
+    byId('artisan-dialog').showModal();
+    return;
+  }
   if (action==='open-shop' && phase==='camp') {
     renderShop();
     byId('shop-dialog').showModal();
@@ -5249,11 +5385,7 @@ document.addEventListener('click', event => {
     return;
   }
   if (phase === 'camp') {
-    if(action==='enhance-open'){
-      if(index==='bag'&&/^\d+$/.test(row))openEnhancement('bag',Number(row));
-      else if(index==='gear'&&Object.hasOwn(save.gear,row))openEnhancement('gear',row);
-      return;
-    }else if(action==='enhance-use'){
+    if(action==='enhance-use'){
       useEnhancement(index);
       return;
     }
@@ -5535,6 +5667,7 @@ byId('sound').before(backgroundMusicButton);
 document.addEventListener('click',syncBackgroundMusic);
 log(journal.shift());
 addSupplyBag();
+addArtisan();
 render();
 byId('character-dialog').querySelector('.character-body').prepend(saveTransferControls(true));
 if(creatingCharacter)showCharacterCreation();
