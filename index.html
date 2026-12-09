@@ -666,9 +666,9 @@ const floors = [
 
 const slots = { weapon:'武器',armor:'盔甲',offhand:'副手',helmet:'頭盔',gloves:'手套',belt:'腰帶',boots:'靴子',cloak:'斗篷',shirt:'內衣',ring:'戒指',ring2:'戒指二',amulet:'項鍊',earring:'耳環' };
 const attributes = {
-  str: { name:'力量', detail:'前 36 點每點 +1 近戰攻擊、+3 生命，之後每點按 45% 折算，裝備力量完整計入' },
-  agi: { name:'敏捷', detail:'前 36 點每點 +1 遠程攻擊，之後每點按 45% 折算。每點另加 1% 暴擊、1% 閃避' },
-  int: { name:'智力', detail:'每點 +4 法力、+2 法術傷害' },
+  str: { name:'力量', detail:'提高近戰攻擊與最大生命。' },
+  agi: { name:'敏捷', detail:'提高遠程攻擊、暴擊率與閃避率。' },
+  int: { name:'智力', detail:'提高最大法力與法術傷害。' },
 };
 const rarities = {
   common: { name:'普通', bonus:0, price:1 },
@@ -4733,9 +4733,7 @@ function renderAttributeAllocation() {
     const field={id,name:attribute.name,preview,minus,plus,points:0};
     minus.addEventListener('click',()=>{ if(field.points>0){field.points--;refresh();} });
     plus.addEventListener('click',()=>{ if(refresh()<save.points){field.points++;refresh();} });
-    const detail=id==='int'&&save.classId==='mage' ? '每點 +3 法術、+4 法力'
-      : id==='str'&&save.classId!=='knight' ? attribute.detail+'，再按職業倍率計算' : attribute.detail;
-    line.append(preview,element('small',detail),controls);
+    line.append(preview,element('small',attribute.detail),controls);
     form.append(line);
     fields.push(field);
   }
