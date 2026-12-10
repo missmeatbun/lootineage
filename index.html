@@ -166,7 +166,7 @@ progress::-moz-progress-bar{background:linear-gradient(#ffffff35,#00000030),var(
 .lineage-skill-heading img{width:23px;height:23px;object-fit:contain;image-rendering:auto}
 .spell-row [aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
 body[data-phase="combat"] .battlefield{background:#0b0911}
-body[data-phase="combat"] canvas{aspect-ratio:4/5;max-height:68dvh;object-fit:contain;width:min(100%,54.4dvh);margin:auto;cursor:crosshair}
+body[data-phase="combat"] canvas{aspect-ratio:4/5;max-height:68dvh;object-fit:contain;width:min(100%,54.4dvh);margin:auto}
 body[data-phase="combat"] .world-label{bottom:auto;top:12px;left:12px}
 body[data-phase="combat"] .controls>p:empty{display:none}
 body[data-phase="cleared"] .battlefield,body[data-phase="result"] .battlefield{display:none}
@@ -3703,11 +3703,6 @@ class PixelWorld {
     ctx.fillStyle = event.color; ctx.fillText(text,tx,ty);
     ctx.globalAlpha = 1;
   }
-  point(clientX,clientY) {
-    const rect=this.canvas.getBoundingClientRect();
-    const {x,y,zoom}=this.camera ?? {x:0,y:0,zoom:1};
-    return {x:Math.floor((x+(clientX-rect.left)*this.canvas.width/sceneResolution/rect.width/zoom)/16),y:Math.floor((y+(clientY-rect.top)*this.canvas.height/sceneResolution/rect.height/zoom)/16)};
-  }
   draw(run, events, time, classId='knight',heroSprite=classId) {
     const terrainKey = run?.cells ?? (villageMap.naturalWidth ? villageMap : null);
     const caveReady=Boolean(run && fightMap(run)?.naturalWidth);
@@ -6533,11 +6528,7 @@ canvas.addEventListener('click',event=>{
     );
     if (action === 'open-expedition') openExpedition();
     else if (action) document.querySelector(`[data-action="${action}"]`)?.click();
-    return;
   }
-  if(phase!=='combat' || run.lootRevealUntil) return;
-  const point=world.point(event.clientX,event.clientY);
-  if(run.cells.has(`${point.x},${point.y}`)) run.destination=point;
 });
 function frame(now) {
   if(phase==='combat'&&run.lootRevealUntil){
