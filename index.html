@@ -1051,7 +1051,13 @@ body button:is([data-action="close-dialog"],.lineage-close):is(:hover,:active,:f
 .expedition-potion-prep strong{color:var(--gold)}
 .settings-audio{display:grid;gap:8px}
 .audio-volume{display:grid;grid-template-columns:5em minmax(0,1fr) 3em;align-items:center;gap:8px}
-.audio-volume input{width:100%;min-width:0;accent-color:#e4bf77;touch-action:pan-x}
+.audio-volume{--volume-track:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFgAAAAKCAYAAAAw05nIAAAC/UlEQVR4nIVWLderMAyuRCKxyEokFllZiUUiJ2evvHISi0QisZOTr5zdT3hl7klDaJrCrnhO23w+yToaM/oOlmWBZVlhmmZ4PB4wz7SinPfTNO12ZLuuBJbN85Lu+SzkUo9xEVongXwwL+ZnDgz215D2y0Lxkee2bfB8PsO6PWn/er0C5P7q/Nz9NbaNYqIdru/3G263O1RVDW1VgvFNDba2MAxDQN/30HUOnPMJuq4D55Tce/DOg+d1hwv+eQyGv5D5L7p4dtmK+QNHR3mRf9t2gXOopYs23vchHtZJGHacnQey9/4Ay6lXuI7BBvN0ex68QJ/PByw2+G/fQGFM6HhZVhlQrvHNTvtou6Ioz3VVHlPqqqo6jX+eg/IgrjiWFZ9xL+Pq83meGKdOzmz78/MO/yIzjR2URXEZBFHXViFNKnXWyjWNyU1CPa11ctbFfI/fJFzOf5wyq+WqJi1jfnntNuGreSGY8+/vL5j55sIN1kXKwpqmTYDF8Up7RnsULveyACRyZcONi3HzXG3bKl2z86I9F5o3IOfMslTeZnWwreSqObBOruu6gVn/eLBFIQLFW8rNkM2VjSFYRa5JmoTQN0eSiMTrrNizRqdNt0rXqJh5Y9EHv83ST9Z0ds6bZ5Mf++wy4Bvwfn/wBndQFSYIJNgIHZCQ1PEjwnoEPyos0+cYL29UGpvis1zqWSfzs0zzkfjm879VQnKWPZG5Ys8c3O93MNP+iTgLSC9yLIpfaEInAjaZb/TP42qbb3pZLE4BTP6qCbohsmgETUTu+BFlbfqMNzS/VO3BRV8ozRVjmNbWUBalGHn6dKTx/TG64YrnOLo5NeLwSNMr/yEbveIIRLY49tA6HhziGET7cbzBOI4iXsqJc0XfmEMWzbnj2h9xz84Un0YwbCrn4PzYdFnj8e4UBkxTV8m3Rb6g+MvgXn5n9Gsqp4b4qNTZo6UfD/0A6ceH4/E3PPWJnPhzJr+T15NI9OPYchLR5zzv2Te9odFO5DKmCBPMzVn4BzuLBmqJpggJAAAAAElFTkSuQmCC);--volume-fill:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAFgAAAAKCAYAAAAw05nIAAABwklEQVR4nL2VLZCDMBCFIyORWCQysjYSicRGRiKxlZVILLISiUVWVp6trDz5bjb8NEd7lEBzzLxZstnvwWzThXVNg7fX9/2htdcaxpfvJ/kNz/s6axRxgEMYgKUiwqlQuDUFbm1hIhWQbk3e39dqkMa1yqY9mzE6P9h3jC/fnpmtXfkN9TZz707mB9EiBDtlAgFnqNIA5WGQfBGltb8mt4b5L989vEv9kKuz0DT6+34Hq7REwDnqNPwlargdXbSG8eX7SX7rO5YHjioJ+gbXeQLOGBodPZSFOGchWh1PkfIUjVQ05Z5ksUuML99xbw+/p54aXMkAZxXhUmmw5pgi5hxt/gyNucmc1io0cdTLZqxkvPkueLg+0/kdVWSaTPs0n1mdS4ScocsF2pk6K/6lOdM6ML59t/J76qmx5uTnAtdKgVXDiLgUAt1MY+5y7O+naGnOdA6MN98FD9dnbnlHOsWNilEXCZgUEVQicC0lLqcE13JJ8inazGt+mfHn+1i78nvq6QTTx66UHKkUYDoR5kiPoq+fGdQ0R4Z5QnmCaJCbOTQM+8bipgE/8O8YX77m7zlbu/J76o8xgw4YIs6RJzF+AIuUjdiKxkfhAAAAAElFTkSuQmCC);--volume-knob:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAwAAAALCAYAAABLcGxfAAABPElEQVR4nFWRIYytMBBFK5FPYisrK2srK5FYZGVlLRKJfBaJRGKRyEosshJ5Nu3b/X93kptJmns6mTtCfJduX2zR8ZzTR2nmSQtLdBilEb+rmHMK5GtkDg7fabY1ks+F55yrrP6GtJTk3XMdgQJOo8PpFt8rUghs71iBtHp0mfT5fcFqSSMEwUlm9TE/51n7Mnmec8W0DSJYSU4zbdNUoPRiKsr7XvsUO54zEq1ETL0mp52h08iXqNCq9T+ob1s6K7nXnj12CKcVpIP7upi84dUIVNNwGFOBMBiK574GvJEIVZZOCzkdbO+JwUlU2yBfTV0++o5jjjXF4q1JeWfIV+JJB8vo6Y1ksBKjJL215DQRnfp/C6NapmC5r5V87izB8Owl/3eNdOw1Wqm/xytQ0TZa7vRJ5Rg7ft5/fF9egRZdg3btXwAAAABJRU5ErkJggg==)}
+.audio-volume input{appearance:none;width:100%;min-width:0;height:34px;margin:0;background:transparent;cursor:pointer;touch-action:pan-x}
+.audio-volume input::-webkit-slider-runnable-track{height:10px;background:var(--volume-fill) left center / var(--volume-level,0%) 100% no-repeat,var(--volume-track) center / 100% 100% no-repeat}
+.audio-volume input::-moz-range-track{height:10px;background:var(--volume-fill) left center / var(--volume-level,0%) 100% no-repeat,var(--volume-track) center / 100% 100% no-repeat}
+.audio-volume input::-webkit-slider-thumb{appearance:none;width:18px;height:18px;margin-top:-4px;border:0;background:var(--volume-knob) center / contain no-repeat}
+.audio-volume input::-moz-range-thumb{width:18px;height:18px;border:0;background:var(--volume-knob) center / contain no-repeat}
+.audio-volume input:focus-visible{outline:1px solid #f4d68b;outline-offset:2px}
 .audio-volume output{text-align:right;font-variant-numeric:tabular-nums}
 </style>
 </head>
@@ -3977,6 +3983,7 @@ function audioSlider(label,field){
   input.addEventListener('input',()=>{
     save[field]=Number(input.value)/100;
     value.value=input.value+'%';
+    input.style.setProperty('--volume-level',value.value);
     if(field==='musicVolume')syncBackgroundMusic(true);
   });
   input.addEventListener('change',()=>{
@@ -3990,6 +3997,7 @@ function refreshAudioSettings(){
     const input=byId(field);
     input.value=String(Math.round(level*100));
     input.nextElementSibling.value=input.value+'%';
+    input.style.setProperty('--volume-level',input.nextElementSibling.value);
   }
 }
 const expeditionBagWidth=()=>run?.bagWidth ?? rules.bagWidth+save.bagLevel;
