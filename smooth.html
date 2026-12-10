@@ -200,6 +200,7 @@ body[data-phase="combat"] .adventurer-nav{order:4}
 
 .item:has(.equipment-comparison){flex-wrap:wrap}
 .item > .equipment-comparison{flex:0 0 100%;width:100%;padding:5px 7px;margin-top:2px;background:#221b22;border:1px solid #51414c;font-size:12px}
+.comparison-slot + .comparison-slot{border-top:1px solid #665565;margin-top:6px;padding-top:3px}
 .equipment-comparison p{font-size:11px;margin:4px 0;overflow-wrap:anywhere}
 .comparison-stats{margin:3px 0}
 .comparison-stats>div{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(32px,auto);gap:4px;padding:3px 0;border-bottom:1px solid #453740}
@@ -4327,15 +4328,23 @@ function applyShape(node,id,rotated) {
   if(Number(rotated))node.classList.add('shape-turn-'+Number(rotated));
 }
 function equipmentComparison(id) {
-  const item=items[id], current=items[save.gear[item.slot]];
+  const item=items[id];
   if (!canEquipItem(item,save.classId)) return element('p','目前職業無法裝備。','equipment-comparison loss');
-  const proposed={...save.gear,[item.slot]:id};
-  const blocked=item.slot==='offhand' && items[save.gear.weapon].twoHanded;
-  if (!validOffhand(proposed,save.classId)) delete proposed.offhand;
   const before=characterStats(save.gear,save.attrs,selectedTalents(),save.classId,save.mastery);
+  const comparison=element('div',null,'equipment-comparison');
+  const targets=item.slot==='ring' ? ['ring','ring2'] : [item.slot];
+  for(const slot of targets)comparison.append(compareEquipmentSlot(id,slot,before));
+  return comparison;
+}
+function compareEquipmentSlot(id,slot,before) {
+  const item=items[id], current=items[save.gear[slot]];
+  const proposed={...save.gear,[slot]:id};
+  const blocked=slot==='offhand' && items[save.gear.weapon].twoHanded;
+  if (!validOffhand(proposed,save.classId)) delete proposed.offhand;
   const after=characterStats(proposed,save.attrs,selectedTalents(),save.classId,save.mastery);
-  const details=element('div',null,'equipment-comparison');
-  details.append(element('p',`${slots[item.slot]} · ${current?.name ?? '空欄'} → ${item.name}`));
+  const details=element('section',null,'comparison-slot');
+  const label=slot==='ring'?'戒指一':slots[slot];
+  details.append(element('p',`${label} · ${current?.name ?? '空欄'} → ${item.name}`));
   const numbers=new Intl.NumberFormat('zh-TW',{maximumFractionDigits:2});
   const rows=element('dl',null,'comparison-stats');
   for(const [key,label,rate] of [
