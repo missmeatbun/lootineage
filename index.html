@@ -1331,6 +1331,7 @@ const rarities = {
   relic: { name:'傳奇', bonus:4, price:3 },
 };
 const affixes = {
+  warded: { name:'抗咒', stat:'magicArmor', amount:1 },
   keen: { name:'銳利', stat:'attack', amount:1 },
   sturdy: { name:'堅韌', stat:'armor', amount:1 },
   hearty: { name:'強健', stat:'health', amount:5 },
@@ -1387,6 +1388,18 @@ function equipmentDropBase(family,tier,rng) {
     if(choice<alternatives.length)return alternatives[choice];
   }
   return equipmentBaseId(family,tier);
+}
+
+const innateMagicArmor = {
+  '抗魔法頭盔':3, '抗魔法鏈甲':4, '抗魔法斗篷':4,
+  '抗魔戒指':3, '抗魔皮帶':1,
+};
+for (const item of Object.values(items)) {
+  const magicArmor=innateMagicArmor[item.name];
+  if (magicArmor) {
+    item.magicArmor=Math.max(item.magicArmor??0,magicArmor);
+    item.enhancesMagicArmor=true;
+  }
 }
 
 for (const [baseId,base] of Object.entries(items)) {
@@ -1898,7 +1911,7 @@ function restoreEnhancedItem(id) {
       const previous=(item[key]??0)-(base[key]??0);
       const scalar=(def.percent||key==='crit'||key==='critDamage') ? .01 : 1;
       const initial=def.convert?def.convert(def.range[0],base.gearTier??1):def.range[0];
-      const increase=item.staff&&['attack','str','critDamage'].includes(key)?0:rank-startingRank;
+      const increase=key==='magicArmor'||item.staff&&['attack','str','critDamage'].includes(key)?0:rank-startingRank;
       const value=previous>0?(Math.round(previous/scalar)+increase)*scalar
         :(initial+rank-1)*scalar;
       upgraded[key]=(base[key]??0)+value;
@@ -1915,6 +1928,7 @@ function restoreEnhancedItem(id) {
     upgraded.health=(upgraded.health??0)+level*2;
     upgraded.mana=(upgraded.mana??0)+level;
   }
+  if(base.enhancesMagicArmor)upgraded.magicArmor=(upgraded.magicArmor??0)+level;
   items[id]=upgraded;
   return true;
 }
@@ -2506,7 +2520,7 @@ function activeSpell(gear,id,classId) {
 }
 const mageAutoPriority=['mend','protection','daylight','vampiricTouch','fireball','lightArrow'];
 function spellOrder(ids,classId) {
-  const order=classId==='elf'?['elfWater','mend','protection','tripleShot']:mageAutoPriority;
+  const order=classId==='elf'?['tripleShot','elfWater','mend','protection']:mageAutoPriority;
   if(classId==='knight')return ids;
   const priority=id=>order.includes(id)?order.indexOf(id):order.length;
   return [...ids].sort((a,b)=>priority(a)-priority(b));
@@ -3045,7 +3059,7 @@ function cast(run, gear, events, id, automatic = false) {
     const stats=run.stats;
     if(!stats?.projectile)return '';
     const foe=target(run,stats.range);
-    if(!foe||(automatic&&foe.hp<rangedPower(run,foe,stats)*1.2))return '';
+    if(!foe)return '';
     for(let arrow=0;arrow<3&&foe.hp>0;arrow++){
       hit(run,foe,rangedPower(run,foe,stats)*potency,events,'arrow',arrow?{...stats,stunChance:0}:stats);
     }
@@ -3157,7 +3171,7 @@ function loot(run) {
   const affixDepth=Math.min(run.index+1+tier,4+tier);
   let id=rollKnightWeapon(baseId,quality,affixDepth,run.rng);
   if (!id && quality!=='common') {
-    const pool=Object.keys(affixes);
+    const pool=Object.keys(affixes).filter(key=>key!=='warded'||items[baseId].enhancesMagicArmor);
     id=`${baseId}:${quality}:${pool[Math.floor(run.rng()*pool.length)]}`;
   }
   return rollEquipmentSpell(id??baseId,run);
