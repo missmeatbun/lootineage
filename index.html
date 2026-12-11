@@ -2623,7 +2623,7 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery) {
   });
   return {
     ...bonus,...talented,classTalent,collection,
-    armor:talented.armor*(1+(collection?.armor??0)),
+    armor:bonus.armor*(1+(collection?.armor??0)),
     maxHp:Math.round(talented.maxHp*role.hp*(1+(classTalent.hp??0))*(1+(collection?.health??0))*100)/100,
     maxMp:Math.round(talented.maxMp*(1+(classTalent.mana??0))*(1+(collection?.mana??0))*100)/100,
     moveBonus:talented.moveBonus+(projectile?(classTalent.stride??0):0),
