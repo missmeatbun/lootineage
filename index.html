@@ -1296,6 +1296,7 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 </dialog>
 
 <script src="smooth-sprites.js"></script>
+<script src="forms.js"></script>
 <script>
 (() => {
 "use strict";
@@ -3371,7 +3372,7 @@ function cast(run, gear, events, id, automatic = false) {
     if (message) {
       talentAfterSpell(run,discount,{shield:id==='protection',attackBoost:attackBoost>1&&ability.type==='commonAttack'});
       gainMastery(run,id,12+ability.mana);
-      if(run.classId==='mage'||run.classId==='elf')markCast(firstEvent);
+      if(run.classId==='mage'||run.classId==='elf'||run.form?.name)markCast(firstEvent);
     }
     return message;
   }
@@ -3386,7 +3387,7 @@ function cast(run, gear, events, id, automatic = false) {
   talentAfterSpell(run,discount,{healed:effect,wasBelowHalf});
   run.cooldowns[id] = ability.delay;
   gainMastery(run,id,Math.round(12+ability.mana+effect*.7));
-  if(run.classId==='mage'||run.classId==='elf')markCast(firstEvent);
+  if(run.classId==='mage'||run.classId==='elf'||run.form?.name)markCast(firstEvent);
   return `施放${ability.name}。`;
 }
 function gainMastery(run,id,xp) {
@@ -3701,6 +3702,37 @@ const rat = [
   '............','....1..1....','...121131...','..13333331..','.13333333311',
   '.1338383331.','..13333331..','...11..11...','............','............',
 ];
+const battleFormArt=window.lootineageBattleForms??{};
+const battleFormImages=new Map();
+function battleFormImage(asset){
+  if(!battleFormImages.has(asset)){
+    const image=new Image();
+    image.src='forms/'+asset;
+    battleFormImages.set(asset,image);
+  }
+  return battleFormImages.get(asset);
+}
+function battleFormFrames(form,action,heading){
+  const dirs=battleFormArt[form]?.[action];
+  return dirs?.[heading&7]?.length?dirs[heading&7]:dirs?.find(seq=>seq.length);
+}
+function preloadBattleForm(name){
+  const actions=battleFormArt[name]??{};
+  for(const dirs of Object.values(actions))for(const seq of dirs)for(const [asset] of seq)battleFormImage(asset);
+}
+function drawBattleForm(ctx,name,action,heading,progress,x,y){
+  const alternate={idle:['walk'],walk:['idle'],attack:['cast','idle','walk'],cast:['attack','idle','walk']};
+  const chosen=[action,...alternate[action]].find(key=>battleFormFrames(name,key,heading)?.length);
+  const sequence=battleFormFrames(name,chosen,heading);
+  if(chosen==='walk'&&action!=='walk')progress=0;
+  if(!sequence)return false;
+  const [asset,sx,w,h,ax,ay]=sequence[Math.min(sequence.length-1,Math.floor(progress*sequence.length))];
+  const image=battleFormImage(asset);
+  if(!image.naturalWidth)return false;
+  const scale=.34;
+  ctx.drawImage(image,sx,0,w,h,x-ax*scale,y-ay*scale,w*scale,h*scale);
+  return true;
+}
 class PixelWorld {
   constructor(canvas) {
     this.canvas = canvas;
@@ -3765,7 +3797,7 @@ class PixelWorld {
     const hitAt = heavy ? heavy.at + this.flight(heavy) : -1;
     const animationTime = !this.reduceMotion && time >= hitAt && time-hitAt < .055 ? hitAt : time;
     const view = this.position(entity, animationTime);
-    const strike = events.findLast(e => e.source===entity&&time-e.at<(e.style==='castPose'?.42:.22));
+    const strike = events.findLast(e => e.source===entity&&time-e.at<(e.style==='castPose'||hero&&entity.form?.name ? .42 : .22));
     const impact = events.findLast(e => e.target === entity && time - e.at >= this.flight(e) && time - e.at < this.flight(e) + .16);
     const lunge = !this.reduceMotion && strike && strike.style !== 'arrow' ? Math.sin((time - strike.at) / .22 * Math.PI) * 3 : 0;
     const recoil = !this.reduceMotion && impact ? (1 - (time-impact.at-this.flight(impact))/.16) * 3 : 0;
@@ -3793,8 +3825,12 @@ class PixelWorld {
         : view.moving?Math.min(3,Math.floor(view.progress*4)):Math.floor(time*7);
       if (flash) this.ctx.filter='brightness(1.65)';
       const pose={action,frame,heading};
-      const drawn=other ? drawOtherHero(this.ctx,entity.heroSprite??entity.classId,x+6,y+14,pose)
-        : drawLootineageKnight(this.ctx,x+6,y+14,pose);
+      const formAction=strike?.style==='castPose'?'cast':strike?'attack':view.moving?'walk':'idle';
+      const progress=this.reduceMotion?0:formAction==='idle'?(time*.8)%1
+        :formAction==='walk'?Math.max(0,Math.min(1,view.progress)):Math.max(0,Math.min(1,age/.42));
+      const transformed=entity.form?.name&&drawBattleForm(this.ctx,entity.form.name,formAction,heading,progress,x+6,y+14);
+      const drawn=transformed||(other ? drawOtherHero(this.ctx,entity.heroSprite??entity.classId,x+6,y+14,pose)
+        : drawLootineageKnight(this.ctx,x+6,y+14,pose));
       if (flash) this.ctx.filter='none';
       if (drawn) return;
     }
@@ -6851,6 +6887,7 @@ document.addEventListener('click', event => {
       const seed = crypto.getRandomValues(new Uint32Array(1))[0];
       const stats = characterStats(save.gear,{...save.attrs,str:(save.attrs.str??0)+(collectionComplete(0)?2:0)},selectedTalents(),save.classId,save.mastery);
       const form=equippedFormBonus();
+      if(form.name)preloadBattleForm(form.name);
       run = { form,seed, stage, stageIndex, replay:stageIndex<save.stageCleared, bagWidth:expeditionBagWidth(), classId:save.classId, heroSprite:activeHeroSprite(), talents:selectedTalents(), stats, hp:stats.maxHp, mp:stats.maxMp, potionUses:rules.potionUses, foundValue:0, bag:[], pending:[], xp:0,
         kills:0, elites:0, cleared:0, spellPity:save.spellPity, spellPityHits:save.spellPityHits, mastery:save.mastery, masteryXp:{}, pet:save.activePet ? {id:save.activePet,bond:save.bonds[save.activePet]} : null };
       const activePotions=[...potionSelection].filter(id=>potionStock(id)>0&&potionAllowed(expeditionPotions[id]));
@@ -7226,7 +7263,7 @@ function setupCardbookPreview(){
    const card=formByName.get(selectedForm());
    if(!card)return {};
    const [stat,,power]=formEffect(card);
-   return {stat,power};
+   return {name:card.dataset.previewCard,stat,power};
   };
  function formSummary(name){
   const card=formByName.get(name);
