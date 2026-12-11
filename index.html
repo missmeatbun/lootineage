@@ -6782,7 +6782,7 @@ document.addEventListener('click', event => {
     openDrawer('shop-dialog', control);
     return;
   }
-  if (['open-equipment','open-character','open-camp','open-spells','open-settings'].includes(action)) {
+  if (['open-equipment','open-character','open-camp','open-settings'].includes(action)) {
     if(action==='open-settings')refreshAudioSettings();
     openDrawer(`${action.slice(5)}-dialog`, control);
     return;
@@ -7082,6 +7082,7 @@ canvas.addEventListener('click',event=>{
       (event.clientY-bounds.top)*canvas.height/sceneResolution/bounds.height,
     );
     if (action === 'open-expedition') openExpedition();
+    else if (action === 'open-spells') openCharacterSpells(canvas);
     else if (action) document.querySelector(`[data-action="${action}"]`)?.click();
   }
 });
@@ -7109,6 +7110,12 @@ function frame(now) {
   events = events.filter(event => now/1000-event.at < (event.style==='loot' ? (event.duration??1.55) : .7+(event.jump??0)*.075));
   world.draw(run,events,now/1000,save.classId,activeHeroSprite());
   requestAnimationFrame(frame);
+}
+
+function openCharacterSpells(trigger){
+  const drawer=byId('character-dialog');
+  drawer.querySelector('[data-character-tab="spells"]').click();
+  if(!drawer.open)openDrawer(drawer.id,trigger);
 }
 
 const drawerIds = ['character', 'equipment', 'spells', 'supply', 'camp', 'shop', 'artisan', 'settings'];
@@ -7268,6 +7275,7 @@ function setupCardbookPreview(){
   paper.hidden=magic;spells.hidden=!magic;
   statsTab.setAttribute('aria-pressed',String(!magic));spellTab.setAttribute('aria-pressed',String(magic));
  };
+ spellTab.dataset.characterTab='spells';
  statsTab.onclick=()=>choose(false);spellTab.onclick=()=>choose(true);choose(false);
  const dock=document.querySelector('.adventurer-nav [data-action="open-spells"]');
  dock.dataset.action='open-preview-album';dock.setAttribute('aria-controls','album-dialog');
@@ -7278,7 +7286,6 @@ function setupCardbookPreview(){
  document.addEventListener('click',e=>{
   const target=e.target.closest('[data-action]');
   if(target?.dataset.action==='open-preview-album'){e.stopPropagation();openDrawer('album-dialog',target);}
-  if(target?.dataset.action==='open-spells'){e.stopPropagation();choose(true);if(!character.open)openDrawer('character-dialog',target);}
   if(target?.dataset.action==='open-character')choose(false);
  },true);
  const role=byId('preview-role'),quality=byId('preview-quality');
@@ -7630,7 +7637,7 @@ function setupCardbookPreview(){
  if(view==='workshop'||view==='forge')document.querySelector('[data-album-tab="'+view+'"]').click();
  if(view==='expedition')openExpedition();
  if(view==='draw'){renderShop();openDrawer('shop-dialog',document.querySelector('[data-action="open-shop"]'));showDraw(true);}
- if(view==='spells'){choose(true);openDrawer('character-dialog',document.querySelector('[data-action="open-character"]'));}
+ if(view==='spells')openCharacterSpells(document.querySelector('[data-action="open-character"]'));
  if(view==='collection'){openDrawer('album-dialog',dock);document.querySelector('[data-album-tab="collection"]').click();}
 }
 
