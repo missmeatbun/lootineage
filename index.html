@@ -1213,6 +1213,15 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 <style>
 #album-dialog #preview-workshop-result{max-height:168px;grid-auto-rows:144px;align-content:start;overflow:auto;overscroll-behavior:contain}
 </style>
+<style>
+.loot-rotation-icon {overflow:hidden}
+.loot-rotation-icon > img {transform:rotate(var(--loot-turn,0deg));object-fit:contain}
+#floor-loot :is(.bag-grid,.bag-outline) .loot-rotation-icon {
+  width:min(100%,var(--loot-icon-size,28px));height:auto;aspect-ratio:1;max-height:100%;
+}
+#floor-loot .loot-tray .loot-rotation-icon{aspect-ratio:1}
+@media(min-width:720px){#floor-loot .bag-grid .loot-rotation-icon{--loot-icon-size:44px}}
+</style>
 </head>
 <body>
 <header><div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>Lootineage</h1></div></div></header>
@@ -3030,15 +3039,15 @@ function rangedPower(run,enemy,stats){
   const full=[0,.04,.07,.10][stats.wind??0];
   return stats.attack*(1+(stats.collection?.rangedDamage??0))*routePressure*(1+full*(stats.windPotency??1)*(distance(run,enemy)>=3?1:.5))*(1+(stats.classTalent?.ranged??0));
 }
-function hit(run, enemy, attack, events, style, weaponStats, flat=0) {
+function hit(run, enemy, attack, events, style, weaponStats, flat=0, primary=true) {
   const crit = style !== 'pet' && run.rng() < (weaponStats?.crit ?? run.stats?.crit ?? rules.critChance);
   if (weaponStats && commonSpellActive(run,'holyWeapon')) {
     attack+=(abilities.holyWeapon.damage+(enemy.undead?abilities.holyWeapon.undeadDamage:0))*buffStrength(run,'holyWeapon');
   }
   if(weaponStats&&run.form?.stat===(style==='arrow'?'遠程武器傷害':'近戰武器傷害'))attack*=1+run.form.power;
   const variance = 1 + (run.rng() * 2 - 1) * rules.damageVariance;
-  const strike=weaponStats ? talentStrike(run,enemy,crit) : {extra:0,pierce:0,haste:0};
-  if(weaponStats)run.talentAttackHaste=strike.haste;
+  const strike=weaponStats&&primary ? talentStrike(run,enemy,crit) : {extra:0,pierce:0,haste:0};
+  if(weaponStats&&primary)run.talentAttackHaste=strike.haste;
   const defense=Math.max(0,talentEnemyArmor(run,enemy)-strike.pierce);
   const raw=(attack*variance-defense)*(crit ? weaponStats?.critMultiplier ?? rules.critMultiplier : 1)+strike.extra+flat;
   const damage=Math.max(1,run.classId==='knight'&&run.talents?.length ? raw : Math.round(raw));
@@ -3095,6 +3104,18 @@ function damageFoe(run,enemy,damage,events,style,crit=false,weaponStats,attacker
     return `擊倒${enemy.name}。`;
   }
   return '';
+}
+function polearmTargets(run,primary,range){
+  const dx=primary.x-run.x,dy=primary.y-run.y;
+  const targets=[];
+  for(const foe of run.enemies){
+    if(foe===primary||foe.hp<=0||distance(run,foe)>range||!lineClear(run,run,foe))continue;
+    const x=foe.x-run.x,y=foe.y-run.y;
+    const forward=dx*x+dy*y,side=Math.abs(dx*y-dy*x);
+    if(forward>=0&&(x||y))targets.push({foe,angle:forward?side/forward:Infinity});
+  }
+  targets.sort((a,b)=>a.angle-b.angle||distance(run,a.foe)-distance(run,b.foe));
+  return targets.slice(0,range-1).map(({foe})=>foe);
 }
 function step(run, gear, events) {
   const stats=run.stats ?? characterStats(gear);
@@ -3154,7 +3175,13 @@ function step(run, gear, events) {
   let message = '';
   const due=run.nextAttackTick ?? 2;
   if (enemy && run.tick+1e-9>=due) {
+    const sweep=items[gear.weapon].reach?polearmTargets(run,enemy,range):[];
     message=hit(run,enemy,projectile?rangedPower(run,enemy,stats):attack,events,projectile?'arrow':'sword',stats);
+    for(const foe of sweep){
+      const first=events.length;
+      message=hit(run,foe,attack,events,'sword',stats,0,false)||message;
+      events[first].polearmSecondary=true;
+    }
     if(enemy.hp>0&&stats.offhandAttack){
       const follow=Math.max(1,Math.round((stats.offhandAttack-enemy.armor)*(.5+(stats.classTalent?.offhand??0))));
       message=damageFoe(run,enemy,follow,events,'sword')||message;
@@ -3534,7 +3561,7 @@ function loot(run) {
 
 function bagRotations(id,rotated=0) {
   const count=items[id].mask?4:2;
-  return Array.from({length:count},(_,turn)=>(Number(rotated)+turn)%count);
+  return Array.from({length:count},(_,turn)=>(Number(rotated)+turn)%4);
 }
 function footprint(id, rotated = 0) {
   const [width,height]=items[id].size;
@@ -3566,8 +3593,10 @@ function occupiedSpace(bag) {
 }
 function packPending(run) {
   const bagWidth=run.bagWidth??rules.bagWidth;
-  const remaining = [];
-  for(const item of run.pending) {
+  const packed = new Set();
+  const ordered=run.pending.map((item,index)=>({item,index})).sort((a,b)=>
+    rarities[items[b.item.id].quality??'common'].bonus-rarities[items[a.item.id].quality??'common'].bonus);
+  for(const {item,index} of ordered) {
     const {id,floor}=item;
     let entry;
     for(const rotated of bagRotations(id,item.rotated)) {
@@ -3576,10 +3605,9 @@ function packPending(run) {
       }
       if(entry) break;
     }
-    if(entry) run.bag.push(entry);
-    else remaining.push(item);
+    if(entry){run.bag.push(entry);packed.add(index);}
   }
-  run.pending=remaining;
+  run.pending=run.pending.filter((_,index)=>!packed.has(index));
 }
 
 // Load as a classic script. x/y are native Canvas coordinates at the actor's feet.
@@ -3856,7 +3884,7 @@ class PixelWorld {
     const hitAt = heavy ? heavy.at + this.flight(heavy) : -1;
     const animationTime = !this.reduceMotion && time >= hitAt && time-hitAt < .055 ? hitAt : time;
     const view = this.position(entity, animationTime);
-    const strike = events.findLast(e => e.source===entity&&time-e.at<(e.style==='castPose'||hero&&entity.form?.name ? .42 : .22));
+    const strike = events.findLast(e => e.source===entity&&!e.polearmSecondary&&time-e.at<(e.style==='castPose'||hero&&entity.form?.name ? .42 : .22));
     const impact = events.findLast(e => e.target === entity && time - e.at >= this.flight(e) && time - e.at < this.flight(e) + .16);
     const lunge = !this.reduceMotion && strike && strike.style !== 'arrow' ? Math.sin((time - strike.at) / .22 * Math.PI) * 3 : 0;
     const recoil = !this.reduceMotion && impact ? (1 - (time-impact.at-this.flight(impact))/.16) * 3 : 0;
@@ -4915,7 +4943,15 @@ function gearIcon(item,className='item-icon') {
   }
   return holder;
 }
+function lootRotationIcon(item,rotation,className){
+  const holder=gearIcon(item,className);
+  holder.classList.add('loot-rotation-icon');
+  holder.style.setProperty('--loot-turn',Number(rotation??0)*90+'deg');
+  return holder;
+}
 function itemRow(id, kind, index) {
+  const loot=kind==='pending'||kind==='loot-preview';
+  const rotation=loot?(run.pending[index]?.rotated??0):0;
   const item = items[id];
   const quality = item.quality ?? 'common';
   const scroll=item.slot==='scroll';
@@ -4934,7 +4970,7 @@ function itemRow(id, kind, index) {
     item.crit && `暴擊 +${Math.round(item.crit*100)}%`,item.dodge && `閃避 +${Math.round(item.dodge*1000)/10}%`,
   ].filter(Boolean).join(' · ');
   info.append(element('strong',item.name),element('small',[
-    scroll?'強化卷軸':`底材 ${gearTierLabel[item.gearTier]} · ${rarities[quality].name}`, slots[item.slot], (kind === 'pending'||kind==='loot-preview') ? `${item.size.join(' × ')} 格` : '', item.classes?.map(id=>characterClasses[id].name).join('／'), kind==='bag'?'':item.passive ? `附被動：${knightPassives[item.passive].name}` : item.ability ? `附技能：${abilities[item.ability].name}` : '',
+    scroll?'強化卷軸':`底材 ${gearTierLabel[item.gearTier]} · ${rarities[quality].name}`, slots[item.slot], loot ? `${footprint(id,rotation).join(' × ')} 格` : '', item.classes?.map(id=>characterClasses[id].name).join('／'), kind==='bag'?'':item.passive ? `附被動：${knightPassives[item.passive].name}` : item.ability ? `附技能：${abilities[item.ability].name}` : '',
   ].filter(Boolean).join(' · ')),element('small',stats));
   if (item.affixLines?.length) info.append(element('small',item.affixLines.join(' · '),'weapon-affixes'));
   if(kind==='bag'){
@@ -4948,16 +4984,20 @@ function itemRow(id, kind, index) {
       info.append(badge);
     }
   }
-  row.append(gearIcon(item),info);
+  row.append(loot?lootRotationIcon(item,rotation,'item-icon'):gearIcon(item),info);
   if (kind === 'pending') {
+    row.dataset.action='select-pending:'+index;
     for (const handle of [row.firstElementChild,info]) {
       handle.dataset.bagDrag = `pending:${index}`;
     }
     const keep = button('留下',`select-pending:${index}`);
     keep.setAttribute('aria-pressed',String(selected?.source === 'pending' && selected.index === index));
-    info.append(miniShape(id));
+    info.append(miniShape(id,rotation));
     const actions=element('div',null,'loot-item-actions');
-    actions.append(keep);
+    const rotate=button('↻ 旋轉','rotate-pending:'+index);
+    rotate.setAttribute('aria-label','旋轉'+item.name);
+    rotate.disabled=item.size[0]===item.size[1]&&!item.mask;
+    actions.append(keep,rotate);
     row.append(actions);
   }
   if (kind==='bag' && phase==='camp' && !scroll) {
@@ -5011,7 +5051,7 @@ function bagGrid(interactive) {
     tile.title = `${item.name} · ${w} × ${h}`;
     if (interactive) tile.dataset.bagDrag = `carried:${index}`;
     if (tile.tagName === 'BUTTON') tile.setAttribute('aria-label',`整理${item.name}，${w} × ${h} 格`);
-    tile.append(item.iconUrl ? gearIcon(item,'bag-weapon-icon') : element('b',item.icon));
+    tile.append(item.iconUrl ? lootRotationIcon(item,entry.rotated,'bag-weapon-icon') : element('b',item.icon));
     if (item.slot==='scroll') tile.classList.add('bag-scroll');
     else tile.append(element('small',item.name));
     grid.append(tile);
@@ -6687,7 +6727,7 @@ function showFootprint(grid, selection, x, y) {
   if (!outline.hidden) {
     outline.style.gridArea = `${top+1} / ${left+1} / span ${bottom-top} / span ${right-left}`;
     outline.classList.toggle('invalid',!valid);
-    outline.replaceChildren(gearIcon(items[id],'bag-weapon-icon'));
+    outline.replaceChildren(lootRotationIcon(items[id],selection.rotated,'bag-weapon-icon'));
     if(x>=0 && y>=0 && x+width<=run.bagWidth && y+height<=rules.bagHeight) applyShape(outline,id,selection.rotated);
   }
   return valid;
@@ -6724,7 +6764,7 @@ document.addEventListener('pointerdown', event => {
     (entry??run.pending[index])?.rotated??false;
   const cells = Array.from(document.querySelectorAll('#floor-loot [data-bag-cell]'));
   const rect = handle.getBoundingClientRect();
-  const [width,height] = footprint(getBagItem({source,index}),entry?.rotated);
+  const [width,height] = footprint(getBagItem({source,index}),rotated);
   drag = {
     pointer: event.pointerId, source, index, rotated, handle, cells, grid: cells[0].closest('.bag-grid'),
     tray:byId('floor-loot').querySelector('.loot-tray'),
@@ -6758,7 +6798,7 @@ document.addEventListener('pointermove', event => {
     const id = getBagItem(drag);
     const [w,h] = footprint(id,drag.rotated);
     drag.ghost = element('div',null,`bag-drag-ghost quality-${items[id].quality ?? 'common'}`);
-    drag.ghost.append(gearIcon(items[id],'bag-weapon-icon'),element('span',`${items[id].name} · ${w} × ${h}`,items[id].slot==='scroll'?`bag-scroll-name scroll-${items[id].scrollVariant}`:undefined));
+    drag.ghost.append(lootRotationIcon(items[id],drag.rotated,'bag-weapon-icon'),element('span',`${items[id].name} · ${w} × ${h}`,items[id].slot==='scroll'?`bag-scroll-name scroll-${items[id].scrollVariant}`:undefined));
     drag.ghost.setAttribute('aria-hidden','true');
     document.body.append(drag.ghost);
     drag.handle.classList.add('drag-origin');
@@ -7055,6 +7095,13 @@ document.addEventListener('click', event => {
       packPending(run);
       selected=null;
       render();
+    } else if(action==='rotate-pending'&&run.pending[position]){
+      const entry=run.pending[position],item=items[entry.id];
+      if(item.size[0]===item.size[1]&&!item.mask)return;
+      entry.rotated=bagRotations(entry.id,entry.rotated)[1];
+      selected={source:'pending',index:position,rotated:entry.rotated};
+      render();
+      byId('floor-loot').querySelector('[data-action="rotate-pending:'+position+'"]')?.focus({preventScroll:true});
     } else if (action === 'select-pending' && run.pending[position]) {
       selected = {source:'pending',index:position,rotated:run.pending[position].rotated};
       render();
@@ -7075,7 +7122,10 @@ document.addEventListener('click', event => {
       render();
     } else if (action === 'cancel' || (action === 'rotate' && selected)) {
       if (action === 'cancel') selected = null;
-      else selected = { source: selected.source, index: selected.index, rotated: bagRotations(getBagItem(selected),selected.rotated)[1] };
+      else {
+        selected={source:selected.source,index:selected.index,rotated:bagRotations(getBagItem(selected),selected.rotated)[1]};
+        if(selected.source==='pending')run.pending[selected.index].rotated=selected.rotated;
+      }
       render();
     } else if (action === 'place' && selected) {
       const y = Number(row);
