@@ -1186,6 +1186,12 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 #quest-progress-toast{position:fixed;inset:12px auto auto 50%;transform:translateX(-50%);z-index:25;max-width:calc(100vw - 24px);padding:8px 14px;border:3px solid #aa8a53;border-image:var(--lineage-pc-hotframe) 5 round;background:#252b32 var(--lineage-win-stone) repeat;color:#ffe0a0;pointer-events:none;text-align:center}
 #camp-board .quest-ready button.quest-claim:not(:disabled){filter:brightness(1.12);outline:1px solid #f3cb78}
 </style>
+<style>
+.collection-tier{display:grid;gap:4px;margin-top:6px;padding:6px;border:1px solid #88816e;background:#23272f}
+.mixed-collection-cards{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.mixed-collection-card{display:inline-flex;align-items:center;gap:4px;padding:3px 5px;background:#23272f;border:1px solid var(--grade);color:var(--grade);font-size:.75rem}
+.mixed-collection-card img{width:26px;height:24px;object-fit:contain}
+</style>
 </head>
 <body>
 <header><div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>Lootineage</h1></div></div></header>
@@ -1567,6 +1573,8 @@ for (const [type,name] of Object.entries(scrollNames)) {
 Object.assign(items,{"skill-transfer-material":{"name":"靈魂石碎片","slot":"material","icon":"◇","iconUrl":"data:image/png;base64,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"},"skill-transfer-stone":{"name":"技能轉移石","slot":"material","icon":"◇","iconUrl":"data:image/png;base64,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"}});
 
 const contracts = {
+  formScout:{name:'尋找變身印記',goal:'累計擊倒 60 隻怪',metric:'kills',target:60,reward:'form-pack-white',amount:1},
+  formExpedition:{name:'變身卡巡獵',goal:'完整通關任意六層獵場 2 趟',metric:'full',target:2,reward:'form-pack-green',amount:1},
   patrol: {"name":"村外巡守","goal":"累計擊倒 30 隻怪","metric":"kills","target":30,"reward":"gold","amount":45},
   squad: {"name":"清剿小隊","goal":"同一趟擊倒 45 隻怪","metric":"tripKills","target":45,"reward":"gold","amount":60},
   route: {"name":"路線勘查","goal":"同一趟清完任意獵場前 3 層","metric":"tripFloors","target":3,"reward":"gold","amount":55},
@@ -2576,13 +2584,14 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery) {
   const fire=isElf?equippedSkillStacks('elfFire',gear):0;
   const earth=isElf?equippedSkillStacks('elfEarth',gear):0;
   const water=isElf?equippedSkillStacks('elfWater',gear):0;
+  const collection=collectionCombatBonuses();
   const allocatedStrength=stats.str??0;
-  const str=Math.min(allocatedStrength,36)+Math.floor(Math.max(0,allocatedStrength-36)*.45)
-    +equipped.reduce((sum,item)=>sum+(item.str??0),0);
-  const agi=stats.agi??0;
+  const str=(Math.min(allocatedStrength,36)+Math.floor(Math.max(0,allocatedStrength-36)*.45)
+    +equipped.reduce((sum,item)=>sum+(item.str??0),0))*(1+(collection?.strength??0));
+  const agi=(stats.agi??0)*(1+(collection?.dexterity??0));
   const projectile=weapon.range>1&&!weapon.reach;
   const rangedAttack=Math.min(agi,36)+Math.floor(Math.max(0,agi-36)*.45);
-  const int=stats.int??0;
+  const int=(stats.int??0)*(1+(collection?.intelligence??0));
   const bonus={attack:projectile?rangedAttack:str,armor:0,magicArmor:0,health:str*3,mana:int*4,spell:int*2,
     crit:agi*.01,dodge:agi*.01,lifeOnKill:0,manaRegen:0};
   for (const item of equipped) {
@@ -2613,9 +2622,10 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery) {
     passives:Object.keys(knightPassives).filter(id=>passive(id)>0).length,
   });
   return {
-    ...bonus,...talented,classTalent,
-    maxHp:Math.round(talented.maxHp*role.hp*(1+(classTalent.hp??0))*100)/100,
-    maxMp:classTalent.mana?Math.round(talented.maxMp*(1+classTalent.mana)*100)/100:talented.maxMp,
+    ...bonus,...talented,classTalent,collection,
+    armor:talented.armor*(1+(collection?.armor??0)),
+    maxHp:Math.round(talented.maxHp*role.hp*(1+(classTalent.hp??0))*(1+(collection?.health??0))*100)/100,
+    maxMp:Math.round(talented.maxMp*(1+(classTalent.mana??0))*(1+(collection?.mana??0))*100)/100,
     moveBonus:talented.moveBonus+(projectile?(classTalent.stride??0):0),
     range:weapon.range, projectile, classId, damageManaDiscount:weapon.damageManaDiscount??0,
     enhancementSpellDamage:weapon.enhancementSpellDamage??0,
@@ -2626,7 +2636,7 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery) {
     barrierRank:isMage?equippedSkillStacks('holyBarrier',gear):0,
     barrierPotency:isMage?potency('holyBarrier'):1,
     summonPotency:isMage?potency('summoning'):1,
-    attackEvery:(weapon.attackEvery??2)/(1+(weapon.attackSpeed??0)+talented.attackSpeed),
+    attackEvery:(weapon.attackEvery??2)/(1+(weapon.attackSpeed??0)+talented.attackSpeed+(projectile?collection?.rangedHaste??0:collection?.meleeHaste??0)),
     critMultiplier:(weapon.critMultiplier??rules.critMultiplier)+(weapon.critDamage??0)+talented.critDamage,
     stunChance:Math.min(1,(weapon.stunChance??0)+knightPassives.impactStun.chance*passive('impactStun')+talented.stunBonus),
     reflectRatio:classId==='knight' ? knightPassives.thornArmor.ratios[equippedSkillStacks('thornArmor',gear)]*potency('thornArmor') : 0,
@@ -2690,6 +2700,47 @@ const formCollections=[
   {name:'骸骨小隊',names:['骷髏','骷髏斧手','骷髏槍兵'],label:'力量 +2'},
   {name:'馴獸入門',names:['小獵犬','狼','高等牧羊犬'],label:'售裝金幣 +1%'},
 ];
+const familyCollections=[
+  {name:'近戰收藏',cards:[['骷髏','哥布林'],['骷髏斧手','骷髏槍兵'],['食人妖精','石頭高崙'],['黑騎士','艾爾摩士兵']],
+    primary:'力量',extras:['','護甲 +2%','最大生命 +2%','移速 +2% · 近戰攻速 +2%']},
+  {name:'遠程收藏',cards:[['妖魔弓箭手','妖魔巡守'],['骷髏弓箭手','強盜'],['海賊骷髏士兵','黑暗妖精巡守'],['火焰弓箭手','黑暗巡守']],
+    primary:'敏捷',extras:['','移速 +2%','遠程傷害 +2%','遠程攻速 +2%']},
+  {name:'法系收藏',cards:[['長老','漂浮之眼'],['思克巴','巴土瑟'],['西瑪','吸血鬼'],['黑暗妖精法師','黑暗法師']],
+    primary:'智力',extras:['','自然回魔 +3%','最大 MP +2%','法術傷害 +2%']},
+  {name:'召喚收藏',cards:[['小獵犬','狼'],['浣熊','牧羊犬'],['高等牧羊犬','高等熊'],['地獄犬','高等浣熊']],
+    primary:'召喚傷害繼承',extras:['','','召喚物生命 +2%','召喚物攻速 +2%']},
+];
+const collectionRates=[0,.01,.02,.03,.05];
+const mixedCollections=[
+  {name:'巡路小隊',cards:['骷髏','骷髏弓箭手'],reward:'戰鬥移速 +1%',stat:'speed',value:.01},
+  {name:'洞窟護衛',cards:['小獵犬','骷髏斧手','西瑪'],reward:'最大生命 +1%',stat:'health',value:.01},
+  {name:'戰地補給',cards:['妖魔弓箭手','思克巴','萊肯'],reward:'遠征經驗 +1%',stat:'experience',value:.01},
+  {name:'魔物契約',cards:['狼','吸血鬼','黑騎士'],reward:'召喚傷害繼承 +1 個百分點',stat:'summon',value:.01},
+  {name:'遠征同盟',cards:['地靈','強盜','西瑪','艾爾摩士兵','葛莉芬'],reward:'售裝金幣 +2%',stat:'sale',value:.02},
+];
+function familyCollectionTier(group,inventory=save.cardbook.inventory){
+  const missing=group.cards.findIndex(cards=>cards.some(name=>!inventory[name]));
+  return missing<0?group.cards.length:missing;
+}
+function mixedCollectionBonus(stat){
+  const group=mixedCollections.find(group=>group.stat===stat);
+  return group.cards.every(name=>save.cardbook.inventory[name]>0)?group.value:0;
+}
+function collectionCombatBonuses(){
+  const [melee,ranged,magic,summon]=familyCollections.map(group=>familyCollectionTier(group));
+  return {
+    strength:collectionRates[melee],dexterity:collectionRates[ranged],intelligence:collectionRates[magic],
+    armor:melee>=2?.02:0,health:(melee>=3?.02:0)+mixedCollectionBonus('health'),
+    mana:magic>=3?.02:0,regen:magic>=2?.03:0,
+    speed:(melee>=4?.02:0)+(ranged>=2?.02:0)+mixedCollectionBonus('speed'),
+    meleeHaste:melee>=4?.02:0,rangedHaste:ranged>=4?.02:0,rangedDamage:ranged>=3?.02:0,
+    spellDamage:magic>=4?.02:0,summonInheritance:collectionRates[summon]+mixedCollectionBonus('summon'),
+    summonHealth:summon>=3?.02:0,summonHaste:summon>=4?.02:0,
+  };
+}
+function collectionSaleGold(value){
+  return Math.round(value*(1+(collectionComplete(1)?.01:0)+mixedCollectionBonus('sale')));
+}
 function collectionComplete(index){
   return formCollections[index].names.every(name=>save.cardbook.inventory[name]>0);
 }
@@ -2777,13 +2828,13 @@ function startMageFloor(run) {
   const rank=summoningRanks[stats.summonRank-1];
   if(!rank)return;
   run.mp=Math.min(run.mp,usableMana(stats));
-  const hp=Math.max(1,Math.round(stats.maxHp*rank.hp*(stats.summonPotency??1)*(1+(stats.classTalent?.summonHp??0))));
-  const attack=Math.max(1,Math.round((abilities.lightArrow.damage+stats.spell)*rank.damage*(stats.summonPotency??1)*(1+(stats.classTalent?.summonDamage??0))));
+  const hp=Math.max(1,Math.round(stats.maxHp*rank.hp*(1+(stats.collection?.summonHealth??0))*(stats.summonPotency??1)*(1+(stats.classTalent?.summonHp??0))));
+  const attack=Math.max(1,Math.round((abilities.lightArrow.damage+stats.spell)*(rank.damage+(stats.collection?.summonInheritance??0))*(stats.summonPotency??1)*(1+(stats.classTalent?.summonDamage??0))));
   const positions=[[run.x-1,run.y],[run.x+1,run.y],[run.x,run.y-1],[run.x,run.y+1]]
     .filter(([x,y])=>run.cells.has(x+','+y));
   run.summons=Array.from({length:2},(_,i)=>{
     const [x,y]=positions[i]??[run.x,run.y];
-    return {...rank,x,y,hp,maxHp:hp,attack,summoned:true,nextAttackTick:2+i};
+    return {...rank,cadence:rank.cadence/(1+(stats.collection?.summonHaste??0)),x,y,hp,maxHp:hp,attack,summoned:true,nextAttackTick:2+i};
   });
 }
 function expeditionDifficulty(index) {
@@ -2938,7 +2989,7 @@ function rangedPower(run,enemy,stats){
   const lateRelief=Math.min(peakPressure-.11,Math.max(0,stage-30)*(peakPressure-.11)/7);
   const routePressure=stats.rangedElf ? 1-midgamePressure+lateRelief : 1;
   const full=[0,.04,.07,.10][stats.wind??0];
-  return stats.attack*routePressure*(1+full*(stats.windPotency??1)*(distance(run,enemy)>=3?1:.5))*(1+(stats.classTalent?.ranged??0));
+  return stats.attack*(1+(stats.collection?.rangedDamage??0))*routePressure*(1+full*(stats.windPotency??1)*(distance(run,enemy)>=3?1:.5))*(1+(stats.classTalent?.ranged??0));
 }
 function hit(run, enemy, attack, events, style, weaponStats, flat=0) {
   const crit = style !== 'pet' && run.rng() < (weaponStats?.crit ?? run.stats?.crit ?? rules.critChance);
@@ -3026,7 +3077,7 @@ function step(run, gear, events) {
   if (run.tick % 4 === 0) {
     const restore=(2+(stats.manaRegen??0))*(1+(run.potionEffects?.manaRegen??0));
     const formRegen=run.form?.stat==='戰鬥自然回魔'?run.form.power:0;
-    run.mp=Math.min(maxMp,run.mp+(run.classId==='mage'?Math.min(3,restore):restore)*(1+formRegen));
+    run.mp=Math.min(maxMp,run.mp+(run.classId==='mage'?Math.min(3,restore):restore)*(1+formRegen+(stats.collection?.regen??0)));
   }
   if (run.hp>0 && commonSpellActive(run,'daylight')) {
     const {duration,healEvery,heal}=abilities.daylight;
@@ -3091,7 +3142,7 @@ function step(run, gear, events) {
       run.windSteps=(run.windSteps??0)+windPace;
       const windStep=run.windSteps>=12;
       if(windStep)run.windSteps-=12;
-      run.potionWalkMeter=(run.potionWalkMeter??0)+(run.potionEffects?.haste??0)+(run.form?.stat==='戰鬥移速'?run.form.power:0);
+      run.potionWalkMeter=(run.potionWalkMeter??0)+(run.potionEffects?.haste??0)+(run.form?.stat==='戰鬥移速'?run.form.power:0)+(stats.collection?.speed??0);
       const potionStep=run.potionWalkMeter>=1-1e-9;
       if(potionStep)run.potionWalkMeter-=1;
       if (talentStep||windStep||potionStep||commonSpellActive(run,'teleport')) {
@@ -3129,7 +3180,8 @@ function step(run, gear, events) {
     const foes=[...run.enemies].sort((a,b)=>distance(ally,a)-distance(ally,b));
     const adjacent=foes.find(foe=>distance(ally,foe)===1);
     if(adjacent&&run.tick>=ally.nextAttackTick){
-      ally.nextAttackTick=run.tick+ally.cadence;
+      const due=ally.nextAttackTick;
+      ally.nextAttackTick=(run.tick-due<1?due:run.tick)+ally.cadence;
       message=damageFoe(run,adjacent,Math.max(1,ally.attack*(1+(run.form?.stat==='召喚攻擊繼承率'?run.form.power:0))-Math.floor(adjacent.armor*.35)),events,'sword',false,undefined,ally)||message;
     }else if(!adjacent&&run.tick%2===0){
       const next=path(run,ally,tile=>foes.some(foe=>distance(tile,foe)===1)
@@ -3200,7 +3252,7 @@ function castCommonSpell(run,gear,events,id,ability,strength,potency,mana,attack
     const {spell,maxHp,enhancementSpellDamage,classTalent}=run.stats ?? characterStats(gear);
     const pattern=targets.length>1?classTalent?.area:classTalent?.single;
     const formPower=run.form?.stat==='直接法術傷害'?run.form.power:0;
-    const power=(ability.damage+spell)*(1+formPower)*(ability.scale==null?strength:ability.scale*potency)*attackBoost*(id==='fireball' ? .94 : 1)*
+    const power=(ability.damage+spell)*(1+formPower+(run.stats?.collection?.spellDamage??0))*(ability.scale==null?strength:ability.scale*potency)*attackBoost*(id==='fireball' ? .94 : 1)*
       (1+(classTalent?.spell??0)+(pattern??0));
     let previous=run;
     for(const [index,foe] of targets.entries()){
@@ -5149,7 +5201,7 @@ function renderBoardTasks(board) {
     const rewardNames={gold:'金幣',shards:'靈魂石碎片',xp:'經驗'};
     row.append(element('strong',task.name),
       element('p',task.goal+(card.stage===null?'':' · '+routeStages[card.stage].name)),
-      element('small','獎勵 '+card.amount+' '+rewardNames[task.reward]),
+      element('small','獎勵 '+card.amount+' '+(rewardNames[task.reward]??items[task.reward].name)),
       element('p',(ready?'達標，待領獎勵':'進度')+' · '+card.progress+' / '+task.target));
     if(ready){
       const claim=button('領取獎勵','claim-contract:'+card.id,true);
@@ -5164,10 +5216,11 @@ function renderBoardTasks(board) {
 function claimBoardTask(id) {
   const card=save.contractBoard.find(entry=>entry.id===id);
   const task=contracts[id];
-  if(!card||!task||card.progress<task.target)return;
+  if(phase!=='camp'||!card||!task||card.progress<task.target)return;
   if(task.reward==='gold')save.gold+=card.amount;
   else if(task.reward==='shards')save.transferMaterials+=card.amount;
-  else awardExperience(card.amount);
+  else if(task.reward==='xp')awardExperience(card.amount);
+  else save.cardbook.packs[task.reward]+=card.amount;
   const position=save.contractBoard.indexOf(card);
   save.contractBoard.splice(position,1);
   if(fillBoard(id))save.contractBoard.splice(position,0,save.contractBoard.pop());
@@ -5951,7 +6004,7 @@ function renderBulkSale() {
       total+=item.value;
       return false;
     });
-    return {count,total,kept};
+    return {count,total:collectionSaleGold(total),kept};
   }
   function refresh() {
     const {count,total}=quote();
@@ -5963,7 +6016,7 @@ function renderBulkSale() {
     const {count,total,kept}=quote();
     if(!count||!confirm(`確定出售 ${count} 件裝備，獲得 ${total.toLocaleString('zh-TW')} 金幣？`))return;
     save.bag=kept;
-    save.gold+=total+(collectionComplete(1)?Math.floor(total*.01):0);
+    save.gold+=total;
     persist();
     log(`售出 ${count} 件裝備，獲得 ${total.toLocaleString('zh-TW')} 金幣。`);
     render();
@@ -6274,7 +6327,7 @@ function finish(death, rescued = false) {
     save.transferMaterials+=materials;
     result.detail+=` 帶回 ${materials} 個靈魂石碎片。`;
   }
-  const experience=run.xp;
+  const experience=Math.round(run.xp*(1+mixedCollectionBonus('experience')));
   for(const [id,value] of Object.entries(run.masteryXp)) {
     const progress = save.mastery[id] ?? {level:1,xp:0};
     save.mastery[id] = { ...progress, xp:progress.xp+value };
@@ -6759,8 +6812,9 @@ document.addEventListener('click', event => {
         }
         log(`已裝備${item.name}。`);
       } else {
-        save.gold += item.value;
-        log(`售出${item.name}，獲得 ${item.value} 金幣。`);
+        const gold=collectionSaleGold(item.value);
+        save.gold+=gold;
+        log(`售出${item.name}，獲得 ${gold} 金幣。`);
       }
       persist();
       render();
@@ -7123,6 +7177,40 @@ function setupCardbookPreview(){
     section.append(element('h3',name),element('p',names.map(name=>name+(inventory[name]?' ✓':' －')).join('　')),element('small',label+' · '+owned+'／'+names.length));
     return section;
   }));
+  const collectionCards=names=>{
+    const list=element('div',null,'mixed-collection-cards');
+    for(const name of names){
+      const card=formByName.get(name);
+      const entry=element('span',null,'mixed-collection-card '+grades.find(grade=>card.classList.contains(grade)));
+      entry.append(card.querySelector('img').cloneNode(),element('span',name+(inventory[name]?' ✓':'')));
+      list.append(entry);
+    }
+    return list;
+  };
+  if(formByName.has('高等熊')){
+    for(const group of familyCollections){
+      const panel=element('article',null,'album-rule');
+      const tier=familyCollectionTier(group,inventory);
+      panel.append(element('h3',group.name+' · '+tier+'／4'));
+      group.cards.forEach((names,index)=>{
+        const stats=group.primary+' +'+(collectionRates[index+1]*100)+(group.primary==='召喚傷害繼承'?' 個百分點':'%');
+        const bonuses=group.extras.slice(0,index+1).filter(Boolean);
+        const row=element('div',null,'collection-tier');
+        row.append(element('b',['白卡','綠卡','藍卡','紫卡'][index]+' · '+names.filter(name=>inventory[name]).length+'／'+names.length+(tier>index?' · 已達成':'')),
+          element('small',[stats,...bonuses].join(' · ')),collectionCards(names));
+        panel.append(row);
+      });
+      collection.append(panel);
+    }
+    collection.append(element('h3','混合收藏'));
+    for(const group of mixedCollections){
+      const count=group.cards.filter(name=>inventory[name]).length;
+      const panel=element('article',null,'album-rule');
+      panel.append(element('h3',group.name+' · '+count+'／'+group.cards.length),
+        element('small',group.reward+(count===group.cards.length?' · 已生效':'')),collectionCards(group.cards));
+      collection.append(panel);
+    }
+  }
   const active=selectedForm();
   byId('preview-registered-count').textContent='已登錄 '+formCards.filter(card=>!card.classList.contains('locked')).length+'／58';
   byId('preview-current-form').textContent='目前變身 · '+(active||'無');
