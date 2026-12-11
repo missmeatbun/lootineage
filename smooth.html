@@ -1062,8 +1062,12 @@ body button:is([data-action="close-dialog"],.lineage-close):is(:hover,:active,:f
   .pc-layout-setting{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .pc-layout-setting button[aria-pressed="true"]{outline:2px solid var(--gold);outline-offset:-3px}
   body[data-pc-layout="wide"]:is([data-phase="camp"],[data-phase="combat"]){--dock-width:min(1120px,calc(100% - 24px))}
-  body[data-pc-layout="wide"][data-phase="camp"] .expedition>.battlefield{overflow:hidden}
-  body[data-pc-layout="wide"][data-phase="camp"] .expedition>.battlefield canvas{
+  body[data-pc-layout="fit"]:is([data-phase="camp"],[data-phase="combat"]){
+    --dock-width:calc(100vw - 48px);max-width:none
+  }
+  body[data-pc-layout="fit"][data-phase="camp"]{--village-height:100dvh;--village-offset:0px}
+  body:is([data-pc-layout="wide"],[data-pc-layout="fit"])[data-phase="camp"] .expedition>.battlefield{overflow:hidden}
+  body:is([data-pc-layout="wide"],[data-pc-layout="fit"])[data-phase="camp"] .expedition>.battlefield canvas{
     position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(100%,200cqh)
   }
 }
@@ -6686,22 +6690,27 @@ function setupDrawers() {
   layout.setAttribute('aria-label','電腦畫面');
   const standard=element('button','標準','ivory-action');
   const wide=element('button','寬版','ivory-action');
+  const fit=element('button','適應視窗','ivory-action');
   function applyLayout(mode){
     document.body.dataset.pcLayout=mode;
     standard.setAttribute('aria-pressed',String(mode==='standard'));
     wide.setAttribute('aria-pressed',String(mode==='wide'));
+    fit.setAttribute('aria-pressed',String(mode==='fit'));
     alignDrawers();
   }
   let savedLayout='standard';
-  try{if(localStorage.getItem(layoutKey)==='wide')savedLayout='wide';}catch{}
-  for(const [control,mode] of [[standard,'standard'],[wide,'wide']]){
+  try{
+    const stored=localStorage.getItem(layoutKey);
+    if(stored==='wide'||stored==='fit')savedLayout=stored;
+  }catch{}
+  for(const [control,mode] of [[standard,'standard'],[wide,'wide'],[fit,'fit']]){
     control.type='button';
     control.onclick=()=>{
       applyLayout(mode);
       try{localStorage.setItem(layoutKey,mode);}catch{}
     };
   }
-  layout.append(element('span','電腦畫面'),standard,wide);
+  layout.append(element('span','電腦畫面'),standard,wide,fit);
   settingsBody.append(saveTransferControls(true),profile,layout,audioControls);
   applyLayout(savedLayout);
   settings.append(heading, settingsBody);
