@@ -1537,9 +1537,11 @@ for (const [family,base] of Object.entries(items)) {
   }
 }
 const additionalEquipmentDrops=new Map();
+const elvenSafeArmor=new Set(['catalog-a20033','catalog-a20137','catalog-a20138','catalog-a20084','catalog-a20073','catalog-a20236']);
 for(const {id,name,template,tier,classes,tweaks,iconUrl} of equipmentCatalog){
   const inherited=items[equipmentBaseId(template,tier)];
   const item={...inherited,name,iconUrl,classes:classes??inherited.classes};
+  if(elvenSafeArmor.has(id))item.safeEnhancement=6;
   for(const [stat,bonus] of Object.entries(tweaks))item[stat]=(item[stat]??0)+bonus;
   items[id]=item;
   const key=template+':'+tier;
@@ -2018,7 +2020,7 @@ function enhancementType(item) {
   return ['amulet','ring','ring2','earring','belt'].includes(item.slot)?'accessory':'armor';
 }
 function enhancementSafety(item) {
-  return {weapon:6,armor:4,accessory:0}[enhancementType(item)];
+  return item.safeEnhancement??{weapon:6,armor:4,accessory:0}[enhancementType(item)];
 }
 function enhancementOdds(item,scroll) {
   const type=enhancementType(item), level=item?.enhancement??0;
@@ -2054,7 +2056,7 @@ function originalEnhancementKeys(id) {
   return (fourth??'').split(',').filter(Boolean).map(roll=>roll.split('.')[0]);
 }
 function restoreEnhancedItem(id) {
-  const [source,levelText,peakText,extra,...left]=id.split('!');
+  const [source,levelText,peakText,extra,savedRank,...left]=id.split('!');
   if(left.length||!/^(0|[1-9]|1[01])$/.test(levelText)||!/^[1-9]$|^1[01]$/.test(peakText)||extra===undefined||
     !restoreKnightItem(source))return false;
   const level=Number(levelText), peak=Number(peakText);
@@ -2062,7 +2064,12 @@ function restoreEnhancedItem(id) {
   if(!type||level>peak)return false;
   const baseId=source.split(/[:~]/,1)[0], base=items[baseId];
   const startingRank=rarities[item.quality??'common'].bonus;
-  const rank=Math.max(startingRank,Math.min(4,peak-enhancementSafety(item)-1));
+  const currentRank=Math.max(startingRank,Math.min(4,peak-enhancementSafety(item)-1));
+  const legacyRank=item.safeEnhancement===6?Math.max(startingRank,Math.min(4,peak-5)):currentRank;
+  // Older IDs used the +4 track. Explicit ranks keep their earned affixes on later upgrades.
+  if(savedRank!==undefined&&(item.safeEnhancement!==6||!/^r[0-4]$/.test(savedRank)))return false;
+  const rank=savedRank===undefined?legacyRank:Number(savedRank.slice(1));
+  if(rank<currentRank||rank>legacyRank)return false;
   const existing=originalEnhancementKeys(source);
   const additions=extra?extra.split(','):[];
   if(additions.length!==(rank>startingRank?Math.max(0,rank-existing.length):0))return false;
@@ -2120,14 +2127,17 @@ function enhanceEquipment(id,scrollId,rng=Math.random) {
   const [source,,oldPeak,extra]=id.split('!');
   const level=(item.enhancement??0)+change, peak=Math.max(level,Number(oldPeak??0));
   const original=items[source], safety=enhancementSafety(original), rank=rarities[original.quality??'common'].bonus;
-  const target=Math.max(rank,Math.min(4,peak-safety-1));
+  const earnedRank=rarities[item.quality??'common'].bonus;
+  const target=Math.max(rank,earnedRank,Math.min(4,peak-safety-1));
   const originalKeys=originalEnhancementKeys(source);
   const additions=extra?extra.split(','):[];
   const pool=enhancementKeys(source.split(/[:~]/,1)[0]).filter(key=>!originalKeys.includes(key)&&!additions.includes(key));
   while(target>rank&&additions.length+originalKeys.length<target){
     additions.push(pool.splice(Math.floor(rng()*pool.length),1)[0]);
   }
-  const result=[source,level,peak,additions.join(',')].join('!');
+  const parts=[source,level,peak,additions.join(',')];
+  if(original.safeEnhancement===6)parts.push('r'+target);
+  const result=parts.join('!');
   return restoreKnightItem(result)?result:undefined;
 }
 
