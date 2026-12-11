@@ -3184,7 +3184,9 @@ function step(run, gear, events) {
     }
     if(enemy.hp>0&&stats.offhandAttack){
       const follow=Math.max(1,Math.round((stats.offhandAttack-enemy.armor)*(.5+(stats.classTalent?.offhand??0))));
+      const first=events.length;
       message=damageFoe(run,enemy,follow,events,'sword')||message;
+      events[first].offhandStrike=true;
     }
     run.nextAttackTick=(run.tick-due<1 ? due : run.tick)+attackEvery*(1-(run.talentAttackHaste??0));
   }
@@ -3884,7 +3886,7 @@ class PixelWorld {
     const hitAt = heavy ? heavy.at + this.flight(heavy) : -1;
     const animationTime = !this.reduceMotion && time >= hitAt && time-hitAt < .055 ? hitAt : time;
     const view = this.position(entity, animationTime);
-    const strike = events.findLast(e => e.source===entity&&!e.polearmSecondary&&time-e.at<(e.style==='castPose'||hero&&entity.form?.name ? .42 : .22));
+    const strike = events.findLast(e => e.source===entity&&!e.polearmSecondary&&time>=e.at&&time-e.at<(e.style==='castPose'||hero&&entity.form?.name ? .42 : .22));
     const impact = events.findLast(e => e.target === entity && time - e.at >= this.flight(e) && time - e.at < this.flight(e) + .16);
     const lunge = !this.reduceMotion && strike && strike.style !== 'arrow' ? Math.sin((time - strike.at) / .22 * Math.PI) * 3 : 0;
     const recoil = !this.reduceMotion && impact ? (1 - (time-impact.at-this.flight(impact))/.16) * 3 : 0;
@@ -4178,7 +4180,7 @@ class PixelWorld {
     ctx.globalAlpha = Math.max(0,Math.min(1,(.72-age)*4));
     ctx.font = event.crit ? 'bold 12px monospace' : 'bold 9px monospace';
     const text = event.magicImpact ? '✦ '+event.text : event.crit ? event.text+'!' : event.text;
-    const tx = Math.round(x-ctx.measureText(text).width/2), ty = Math.round(y-6-impact*19);
+    const tx = Math.round(x+(event.offhandStrike ? 12 : 0)-ctx.measureText(text).width/2), ty = Math.round(y-6-impact*19);
     ctx.strokeStyle = '#171019'; ctx.lineWidth = 2; ctx.strokeText(text,tx,ty);
     ctx.fillStyle = event.color; ctx.fillText(text,tx,ty);
     ctx.globalAlpha = 1;
@@ -6670,7 +6672,7 @@ let criticalShake;
 function markEvents(start) {
   const recent=events.slice(start);
   const at=performance.now()/1000;
-  for (const event of recent) event.at=at;
+  for (const event of recent) event.at=at+(event.offhandStrike ? .20 : 0);
   const attacks=recent.filter(event=>event.style!=='enemy'&&event.target&&event.text);
   const impact=attacks.find(event=>event.crit)??attacks[0]??recent.find(event=>event.style==='enemy');
   if(impact)play(false,impact);
