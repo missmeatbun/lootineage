@@ -1210,6 +1210,9 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 .auto-condition-line select{background:#23272f;color:#f5ebd4;border:1px solid #9d865b}
 .auto-condition-line output{text-align:right;font-variant-numeric:tabular-nums}
 </style>
+<style>
+#album-dialog #preview-workshop-result{max-height:168px;grid-auto-rows:144px;align-content:start;overflow:auto;overscroll-behavior:contain}
+</style>
 </head>
 <body>
 <header><div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>Lootineage</h1></div></div></header>
@@ -2924,14 +2927,21 @@ function spawnCaveWave(run) {
   const scalesWithDepth=run.stageIndex>=7;
   const healthScale=scalesWithDepth ? deeperFloorHealth[depth] : 1+depth*.05;
   const attackScale=scalesWithDepth ? deeperFloorAttack[depth] : 1+depth*.03;
-  for (const id of run.pendingEnemies.splice(0,amount)) {
+  const eliteFloor=depth===2||depth===5;
+  const wave=run.pendingEnemies.splice(0,amount);
+  for (const [index,id] of wave.entries()) {
     const [point]=spawn.splice(Math.floor(run.rng()*spawn.length),1);
     const mob=creatures[id]??routeMonsters[id];
     const hp=Math.round(mob.hp*difficulty.health*boost.health*healthScale*routeHp*(1+pressureHealth*pressure));
     const attack=Math.round(mob.attack*difficulty.attack*boost.attack*attackScale*routeAttack)+pressureAttack*pressure;
     const [xp,...drops]=progression?.monsters[id] ?? [];
     const experience=xp===undefined ? mob.xp : xp+Number(depth>=3);
-    run.enemies.push({...mob,...point,id,hp,maxHp:hp,attack,armor:mob.armor+difficulty.armor+boost.armor+routeArmor+(checkpoint && depth>=4 ? 2 : 0),xp:experience,drops});
+    const elite=Boolean(mob.elite)||eliteFloor&&run.floorKills===0&&index===0;
+    const promoted=elite&&!mob.elite;
+    const maxHp=promoted?Math.ceil(hp*1.15):hp;
+    const armor=mob.armor+difficulty.armor+boost.armor+routeArmor+(checkpoint && depth>=4 ? 2 : 0);
+    run.enemies.push({...mob,...point,id,elite,hp:maxHp,maxHp,attack:attack+Number(promoted),
+      armor:armor+Number(promoted),xp:promoted?Math.ceil(experience*1.1):experience,drops});
   }
   return true;
 }
@@ -3890,12 +3900,26 @@ class PixelWorld {
         view.moving ? Math.min(5,Math.floor(view.progress*6)) : Math.floor(time*6);
       if (flash) this.ctx.filter='brightness(1.65)';
       const pose={heading,action,frame};
-      const drawn=drawCaveMonster(this.ctx,entity.id,x+6,y+14,pose) ||
-        drawRouteMob(this.ctx,entity.id,x+6,y+14,pose);
+      const feetX=x+6, feetY=y+14;
+      if(entity.elite){
+        this.ctx.save();
+        this.ctx.translate(feetX,feetY);
+        this.ctx.scale(1.4,1.4);
+        this.ctx.translate(-feetX,-feetY);
+      }
+      const drawn=drawCaveMonster(this.ctx,entity.id,feetX,feetY,pose) ||
+        drawRouteMob(this.ctx,entity.id,feetX,feetY,pose);
+      if(entity.elite)this.ctx.restore();
       if (flash) this.ctx.filter='none';
       if (drawn) {
-        this.box('#231c23',x,y-8,12,2);
-        this.box(entity.summoned?'#73bf89':'#b06157',x,y-8,Math.ceil(Math.max(0,entity.hp)/entity.maxHp*12),2);
+        const barY=y-(entity.elite?16:8);
+        this.box('#231c23',x,barY,12,2);
+        if(entity.elite){
+          this.ctx.fillStyle='#ffe0a0';
+          this.ctx.font='bold 7px sans-serif';
+          this.ctx.fillText('菁英',x-1,barY-3);
+        }
+        this.box(entity.summoned?'#73bf89':entity.elite?'#e8bd67':'#b06157',x,barY,Math.ceil(Math.max(0,entity.hp)/entity.maxHp*12),2);
         return;
       }
     }
@@ -3908,7 +3932,7 @@ class PixelWorld {
     } else if (entity.hp) {
       const width = Math.ceil(Math.min(1,entity.hp / entity.maxHp) * 12);
       this.box('#231c23',x,y-4,12,2);
-      this.box(entity.summoned?'#73bf89':'#b06157',x,y-4,width,2);
+      this.box(entity.summoned?'#73bf89':entity.elite?'#e8bd67':'#b06157',x,y-4,width,2);
     }
   }
   villageAction(x,y) {
@@ -7498,18 +7522,31 @@ function setupCardbookPreview(){
   return {entry,duplicate};
  }
  function revealWorkshopResult(target,entry,caption,onDone){
+  revealWorkshopCards(target,[{entry,caption}],onDone);
+ }
+ function revealWorkshopCards(target,cards,onDone){
+  const fragment=document.createDocumentFragment();
+  const tiles=cards.map(({entry,caption})=>{
   const output=element('article',null,'draw-card');
   const back=element('div','？','draw-back'),face=element('div',null,'draw-face');
   face.setAttribute('aria-hidden','true');
   const [role,color,art,name]=entry,icon=element('img');
   icon.src=art;icon.alt='';
   face.append(icon,element('b',name),element('small',gradeNames[grades.indexOf(color)]+' · '+role),element('small',caption));
-  output.append(back,face);target.replaceChildren(output);target.hidden=false;
+  output.append(back,face);
+  fragment.append(output);
+  return {output,color,back,face};
+  });
+  target.replaceChildren(fragment);target.hidden=false;target.scrollTop=0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  setTimeout(()=>{
-   output.classList.add(color,'unsealed');back.setAttribute('aria-hidden','true');face.removeAttribute('aria-hidden');
-   setTimeout(onDone,reduced?0:850);
-  },reduced?0:600);
+  const revealDelay=index=>reduced?0:600+Math.min(index,9)*80;
+  tiles.forEach(({output,color,back,face},index)=>{
+    setTimeout(()=>{
+      output.classList.add(color,'unsealed');
+      back.setAttribute('aria-hidden','true');face.removeAttribute('aria-hidden');
+    },revealDelay(index));
+  });
+  setTimeout(onDone,revealDelay(tiles.length-1)+(reduced?0:850));
  }
  const materialGrade=byId('preview-forge-grade'),materialSlots=byId('preview-forge-slots');
  const materialChoices=byId('preview-forge-materials'),forgeActions=byId('preview-forge-actions');
@@ -7531,11 +7568,11 @@ function setupCardbookPreview(){
  }
  function refreshWorkshop(){
   const tier=Number(materialGrade.value),packs=readPreviewCardPacks();
-  byId('preview-pack-list').replaceChildren(...previewCardDrops.map((pack,i)=>{
-   const count=packs[pack.id]??0;
-   const b=formButton(pack.name+' ×'+count+'・開啟',()=>openPack(pack.id,i));
-   b.disabled=!count||workshopBusy;
-   return b;
+  byId('preview-pack-list').replaceChildren(...previewCardDrops.map((pack,tier)=>{
+    const count=packs[pack.id]??0;
+    const open=formButton(pack.name+' ×'+count+'・一次全開',()=>openAllPacks(pack.id,tier));
+    open.disabled=!count||workshopBusy;
+    return open;
   }));
   const guaranteed=forgeMisses[tier]>=forgeCap[tier]-1;
   byId('preview-forge-rates').textContent=gradeNames[tier]+' → '+gradeNames[tier+1]+' · 成功率 '+(guaranteed?100:Math.round(100*forgeOdds[tier]))+'% · 保底 '+forgeMisses[tier]+'／'+forgeCap[tier];
@@ -7565,17 +7602,21 @@ function setupCardbookPreview(){
  function completeWorkshop(status,message){
   updateCardbookInventory();workshopBusy=false;status.textContent=message;refreshWorkshop();
  }
- function openPack(id,tier){
+ function openAllPacks(id,tier){
   if(workshopBusy)return;
-  const packs=readPreviewCardPacks();
-  if(!packs[id])return;
-  packs[id]--;
-  const pool=drawPools[tier],entry=pool[Math.floor(Math.random()*pool.length)];
-  const result=registerDraw(entry);
+  const packs=readPreviewCardPacks(),count=packs[id]??0;
+  if(!count)return;
+  const pool=drawPools[tier];
+  const cards=Array.from({length:count},()=>{
+    const entry=pool[Math.floor(Math.random()*pool.length)];
+    const {duplicate}=registerDraw(entry);
+    return {entry,caption:duplicate?'重複':'首次取得'};
+  });
+  packs[id]=0;
   persist();
   workshopBusy=true;workshopStatus.textContent='開卡中…';refreshWorkshop();
-  workshopStatus.scrollIntoView({block:'start'});
-  revealWorkshopResult(resultPanel,entry,result.duplicate?'重複':'首次取得',()=>completeWorkshop(workshopStatus,'開出 '+entry[3]+'。'));
+  workshopStatus.scrollIntoView({block:'nearest'});
+  revealWorkshopCards(resultPanel,cards,()=>completeWorkshop(workshopStatus,'已開啟 '+cards.length+' 張變身卡。'));
  }
  function forgeCards(){
   if(workshopBusy||materials.length!==4)return;
