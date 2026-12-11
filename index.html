@@ -1192,6 +1192,12 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 .mixed-collection-card{display:inline-flex;align-items:center;gap:4px;padding:3px 5px;background:#23272f;border:1px solid var(--grade);color:var(--grade);font-size:.75rem}
 .mixed-collection-card img{width:26px;height:24px;object-fit:contain}
 </style>
+<style>
+.save-text-actions{display:flex;gap:8px;flex-wrap:wrap;flex-basis:100%}
+.save-text-panel{flex-basis:100%;min-width:0}
+.save-copy-buffer{position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;font-size:16px}
+.save-text-panel input{display:block;width:100%;margin-bottom:8px;padding:8px;background:#23272f;color:#f5ead2;border:1px solid #9d865b;font:16px monospace;user-select:text;-webkit-user-select:text}
+</style>
 </head>
 <body>
 <header><div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>Lootineage</h1></div></div></header>
@@ -4424,16 +4430,14 @@ function saveTransferControls(allowExport) {
     }
     input.click();
   });
-  input.addEventListener('change', async () => {
-    const file = input.files[0];
-    input.value = '';
-    if (!file) return;
+  const importText = text => {
     let imported;
     try {
-      if (file.size <= maxSaveFileBytes) imported = decodeSaveFile(await file.text());
+      if(text.length<=maxSaveFileBytes && new TextEncoder().encode(text).length<=maxSaveFileBytes)imported=decodeSaveFile(text.trim());
     } catch {}
+
     if (!imported) {
-      status.textContent = '無法讀取這份 Lootineage 存檔。請選擇從遊戲匯出的 JSON 檔。';
+      status.textContent = '無法讀取這份 Lootineage 存檔。請選擇遊戲匯出的 JSON 檔，或貼上完整存檔文字。';
       return;
     }
     if (phase !== 'camp') return;
@@ -4450,7 +4454,74 @@ function saveTransferControls(allowExport) {
       return;
     }
     location.reload();
+  };
+  input.addEventListener('change', async () => {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      importText(file.size <= maxSaveFileBytes ? await file.text() : '');
+    } catch {
+      status.textContent = '無法讀取存檔檔案。';
+    }
   });
+  const textActions = element('div',null,'save-text-actions');
+  const paste = button('LINE檔案匯入','');
+  const panel = element('div',null,'save-text-panel');
+  panel.hidden = true;
+  const field = element('input');
+  field.type='text';
+  field.placeholder='長按這裡並選擇貼上';
+  field.setAttribute('aria-label','貼上存檔');
+  field.spellcheck=false;
+  field.addEventListener('paste',event=>{
+    event.preventDefault();
+    const data=event.clipboardData?.getData('text/plain')??'';
+    field.value='';
+    importText(data);
+  });
+  panel.append(field);
+  paste.addEventListener('click',async()=>{
+    if(phase!=='camp')return;
+    panel.hidden=true;
+    let data='';
+    try { data=await navigator.clipboard.readText(); } catch {}
+    if(phase!=='camp')return;
+    if(data){
+      importText(data);
+      return;
+    }
+    panel.hidden=false;
+    status.textContent='請長按空欄並選擇「貼上」。';
+    field.focus();
+  });
+  if (allowExport) {
+    const copy = button('LINE瀏覽器檔案匯出','');
+    copy.addEventListener('click',async()=>{
+      if(phase!=='camp')return;
+      const data=JSON.stringify({format:saveFileFormat,version:1,progress:save});
+      panel.hidden=true;
+      try{
+        await navigator.clipboard.writeText(data);
+        status.textContent='已複製存檔，可到外部瀏覽器按「LINE檔案匯入」。';
+      }catch{
+        const buffer=element('textarea');
+        buffer.className='save-copy-buffer';
+        buffer.readOnly=true;
+        buffer.value=data;
+        controls.append(buffer);
+        buffer.select();
+        buffer.setSelectionRange(0,data.length);
+        let copied=false;
+        try{copied=document.execCommand('copy');}catch{}
+        buffer.remove();
+        copy.focus();
+        status.textContent=copied?'已複製存檔，可到外部瀏覽器按「LINE檔案匯入」。':'這個瀏覽器未允許複製，請保留原頁和原進度。';
+      }
+    });
+    textActions.append(copy);
+  }
+  textActions.append(paste);
   if (allowExport) {
     const exportButton = button('匯出存檔', '');
     exportButton.addEventListener('click', () => {
@@ -4472,7 +4543,7 @@ function saveTransferControls(allowExport) {
     });
     controls.append(exportButton);
   }
-  controls.append(importButton, input, status);
+  controls.append(importButton,input,textActions,panel,status);
   return controls;
 }
 
