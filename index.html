@@ -2003,6 +2003,8 @@ function rollEquipmentSpell(id,run) {
 
 const weaponAffixes={
   str:{label:'力量',weight:30,range:[1,3],convert:depthScale},
+  agi:{label:'敏捷',weight:30,range:[1,3],convert:depthScale},
+  int:{label:'智力',weight:30,range:[1,3],convert:depthScale},
   health:{label:'生命',weight:18,range:[6,14],convert:depthScale},
   mana:{label:'法力',weight:10,range:[4,10],convert:depthScale},
   armor:{label:'護甲',weight:22,range:[1,3],convert:(roll,depth)=>depthScale(roll,depth,.6)},
@@ -2629,10 +2631,10 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery) {
   const allocatedStrength=stats.str??0;
   const str=(Math.min(allocatedStrength,36)+Math.floor(Math.max(0,allocatedStrength-36)*.45)
     +equipped.reduce((sum,item)=>sum+(item.str??0),0))*(1+(collection?.strength??0));
-  const agi=(stats.agi??0)*(1+(collection?.dexterity??0));
+  const agi=((stats.agi??0)+equipped.reduce((sum,item)=>sum+(item.agi??0),0))*(1+(collection?.dexterity??0));
   const projectile=weapon.range>1&&!weapon.reach;
   const rangedAttack=Math.min(agi,36)+Math.floor(Math.max(0,agi-36)*.45);
-  const int=(stats.int??0)*(1+(collection?.intelligence??0));
+  const int=((stats.int??0)+equipped.reduce((sum,item)=>sum+(item.int??0),0))*(1+(collection?.intelligence??0));
   const bonus={attack:projectile?rangedAttack:str,armor:0,magicArmor:0,health:str*3,mana:int*4,spell:int*2,
     crit:agi*.01,dodge:agi*.01,lifeOnKill:0,manaRegen:0};
   for (const item of equipped) {
