@@ -4469,6 +4469,7 @@ function selectClass(id) {
   log(`切換為${characterClasses[id].name}。`);
   render();
 }
+let equippedFormBonus=()=>({});
 const canvas = byId('world');
 const world = new PixelWorld(canvas);
 const sceneResolution = 2;
@@ -7553,7 +7554,6 @@ setupClassPicker();
 render();
 
 
-let equippedFormBonus=()=>({});
 function setupCardbookPreview(){
  const character=byId('character-dialog'), paper=character.querySelector('.character-doll-content'), spells=byId('spellbook');
  const tabs=element('div',null,'preview-tabs');
