@@ -5638,29 +5638,85 @@ function skillHeading(id,name,status,stacks){
   heading.append(element('span',name+' · '+status+(stacks?' · 裝備疊層 '+stacks+'/3':'')));
   return heading;
 }
-function visibleSkillDetail(id,ability,stacks){
+function visibleSkillDetail(id,ability,stacks,stats){
+  if(!stacks)return ability.detail;
+  const {gear,mastery}=save;
+  const trained=Object.hasOwn(abilities,id)&&(!['magePassive','elementPassive'].includes(ability.type)||id==='elfWater');
+  const potency=equippedSkillPotency(id,gear,trained?mastery:undefined);
+  const strength=skillStrength[stacks]*potency;
+  const number=value=>Number(value.toFixed(2));
+  const percent=value=>number(100*value)+'%';
+  const duration='持續 '+ability.duration+' 回合。';
+  const rangedNote='。使用弓弩時，攻擊力降低 8%。';
+  if(ability.type==='commonAttack'){
+    const scale=ability.scale==null?strength:ability.scale*potency;
+    const form=(run?.form??equippedFormBonus());
+    const formPower=form?.stat==='直接法術傷害'?form.power:0;
+    const power=(ability.damage+stats.spell)*(1+formPower+(stats.collection?.spellDamage??0))*scale*(id==='fireball' ? .94 : 1);
+    const talent=stats.classTalent??{};
+    const single=power*(1+(talent.spell??0)+(talent.single??0));
+    const area=power*(1+(talent.spell??0)+(talent.area??0));
+    const multiple=ability.radius||ability.chain;
+    let detail=ability.detail+' 單目標基礎傷害 '+number(single)+' 點';
+    if(multiple&&number(area)!==number(single))detail+='，多目標基礎傷害 '+number(area)+' 點';
+    detail+='（扣防、暴擊前）。';
+    if(stats.enhancementSpellDamage)detail+=' 首個目標另加 '+number(stats.enhancementSpellDamage)+' 點法杖強化傷害。';
+    if(id==='vampiricTouch')detail+=' 目前吸血 '+percent([0,.32,.43,.52][stacks])+'，最多 '+Math.floor(stats.maxHp*.12)+' 點。';
+    return detail;
+  }
   switch(id){
-    case 'daylight': {
-      const potency=equippedSkillPotency(id,save.gear,save.mastery);
-      const recovery=Math.ceil(ability.heal*skillStrength[stacks]*potency);
-      return `每 ${ability.healEvery} 回合回復 ${recovery} 點生命，持續 ${ability.duration} 回合。`;
+    case 'daylight':
+      return '每 '+ability.healEvery+' 回合回復 '+Math.ceil(ability.heal*strength)+' 點生命，'+duration;
+    case 'teleport':
+      return '自動走位額外步進累積速度相當於 +'+percent(strength*.5)+'，'+duration;
+    case 'protection':
+      return '護甲 +'+Math.ceil(ability.armor*strength)+'，'+duration;
+    case 'holyWeapon':
+      return '普攻基礎傷害 +'+number(ability.damage*strength)+'，對不死系再 +'+number(ability.undeadDamage*strength)+'，'+duration;
+    case 'mend':
+    case 'elfWater': {
+      const healTalent=1+(stats.classTalent?.heal??0);
+      if(ability.type==='elementPassive'){
+        const rate=.002*potency*(1+(stats.classTalent?.water??0));
+        return '每秒累積回復 '+number(stats.maxHp*rate)+' 點生命（最大生命的 '+percent(rate)+'）'+rangedNote;
+      }
+      const heal=id==='elfWater'?stats.maxHp*.13+stats.spell*.40:18+stats.spell*1.5;
+      return '回復最多 '+Math.round(heal*strength*healTalent)+' 點生命。'+(id==='elfWater'?' 使用弓弩時，攻擊力降低 8%。':'');
     }
+    case 'tripleShot':
+      return '弓弩限定，瞬發 3 次普攻，每箭可暴擊。疊層不改變箭數或每箭傷害。';
     case 'thornArmor':
-      return stacks
-        ? `受到貼身攻擊且扣血時，反傷等於自身護甲的 ${Number((ability.ratios[stacks]*equippedSkillPotency(id,save.gear)*100).toFixed(2))}%，至少 1 點。`
-        : '受到貼身攻擊且扣血時，按自身護甲反傷。';
-    case 'holyBarrier':
-      return `每層開場獲得最大法力 ${Number((holyBarrierRates[stacks]*equippedSkillPotency(id,save.gear)*100).toFixed(2))}% 的護盾，上限為最大生命的 20%。`;
-    case 'vampiricTouch':
-      return '依命中的實際傷害回復生命，單次最多回復最大生命的 12%。';
-    case 'summoning':
-      return '每層開場召喚兩隻'+summoningRanks[stacks-1].name+'，可用法力上限為 80%。';
+      return '貼身受擊且扣血時，至少反傷 1 點。反傷為當時護甲的 '+percent(stats.reflectRatio)+'，以面板護甲估算為 '+Math.max(1,Math.round(stats.armor*stats.reflectRatio))+' 點。';
+    case 'holyBarrier': {
+      const rate=holyBarrierRates[stacks]*potency;
+      const shield=Math.floor(Math.min(stats.maxMp*rate,stats.maxHp*.2));
+      return '每層開場獲得 '+shield+' 點護盾（最大法力的 '+percent(rate)+'，上限為最大生命的 20%）。';
+    }
+    case 'summoning': {
+      const preview={classId:save.classId,stats,mp:stats.maxMp,x:0,y:0,cells:new Set()};
+      startMageFloor(preview);
+      const [summon]=preview.summons;
+      return '每層召喚 '+preview.summons.length+' 隻'+summon.name+'，每隻 '+summon.maxHp+' 生命、'+summon.attack+' 攻擊，攻擊間隔 '+number(summon.cadence)+' 回合。可用法力上限 '+number(usableMana(stats))+'。';
+    }
     case 'impactStun':
-      return '普攻有額外機率暈眩，可與鈍器詞條同時生效。';
+      return '普攻額外增加 '+percent(ability.chance*strength)+' 暈眩機率，合計 '+percent(stats.stunChance)+'。';
     case 'reinforcedArmor':
-      return '穿戴時提高自身護甲。';
+      return '增加 '+Math.ceil(ability.armor*strength)+' 點基礎護甲，目前面板護甲 '+number(stats.armor)+'。';
     case 'shieldDefense':
-      return '裝備盾牌時，降低受到的魔法傷害。';
+      return '持盾時，受到的魔法傷害再減少 '+percent(stats.magicReduction)+'。';
+    case 'swordCounter':
+      return '持雙手劍時，貼身受擊立即反擊，使用 '+percent(stats.swordCounter)+' 普攻攻擊力，原普攻間隔照常計算。';
+    case 'elfWind': {
+      const ranged=[0,.04,.07,.10][stacks]*potency;
+      return '弓弩距離 3 格以上傷害 +'+percent(ranged)+'，近距離 +'+percent(ranged/2)+'。'+(stacks===3?'自動走位每 4 次移動可額外走一步。':'');
+    }
+    case 'elfFire': {
+      const melee=[0,.15,.30,.55][stacks]*potency;
+      const dual=stats.offhandAttack?'目前副手以 '+number(stats.offhandAttack)+' 攻擊力計算，扣護甲後乘 '+percent(.5+(stats.classTalent?.offhand??0))+'。':'';
+      return '近戰攻擊力 +'+percent(melee)+'。'+(stacks===3?'可雙持單手近戰武器。'+dual+'雙持擊殺回復 '+percent(.02*potency)+' 最大生命，每 3 秒最多一次。':'');
+    }
+    case 'elfEarth':
+      return '魔防 +'+number(stacks*potency)+'。被至少兩隻怪貼身時，傷害減少 '+percent([0,.01,.02,.03][stacks]*potency)+rangedNote;
     default:
       return ability.detail;
   }
@@ -5713,10 +5769,11 @@ function renderSpells() {
     root.append(element('p','目前沒有裝備技能。','empty'));
     return;
   }
+  const stats=characterStats(save.gear,save.attrs,selectedTalents(),save.classId,save.mastery);
   if(passive.length||knightSkills.length)root.append(element('h3','被動技能'));
   for(const {id,ability,stacks} of passive){
     const row=element('section',null,'spell-row');
-    row.append(skillHeading(id,ability.name,'生效中',stacks),element('p',visibleSkillDetail(id,ability,stacks)),
+    row.append(skillHeading(id,ability.name,'生效中',stacks),element('p',visibleSkillDetail(id,ability,stacks,stats)),
       element('small',`目前技能強度 ${Number((equippedSkillPotency(id,save.gear,id==='elfWater'?save.mastery:undefined)*100).toFixed(1))}%`));
     root.append(row);
   }
@@ -5724,7 +5781,7 @@ function renderSpells() {
     const stacks=equippedSkillStacks(id,save.gear);
     const row=element('section',null,'spell-row');
     const status=stacks?'生效中':'需符合裝備條件';
-    row.append(skillHeading(id,ability.name,status,stacks),element('p',visibleSkillDetail(id,ability,stacks)));
+    row.append(skillHeading(id,ability.name,status,stacks),element('p',visibleSkillDetail(id,ability,stacks,stats)));
     if(stacks)row.append(element('small',`目前技能強度 ${Number((equippedSkillPotency(id,save.gear)*100).toFixed(1))}%`));
     root.append(row);
   }
@@ -5737,7 +5794,7 @@ function renderSpells() {
     const maxed=progress.level>=maxMasteryLevel;
     const training=Math.round(masteryMultiplier(save.mastery,id)*100);
     row.append(skillHeading(id,ability.name,'熟練 '+progress.level,stacks),
-      element('p',visibleSkillDetail(id,ability,stacks)+' '+ability.mana+' 法力'),
+      element('p',visibleSkillDetail(id,ability,stacks,stats)+' 耗魔 '+discountedMana(ability,items[save.gear.weapon])+'，基礎冷卻 '+ability.delay+' 回合。'),
       element('small',`目前技能強度 ${Number((equippedSkillPotency(id,save.gear,save.mastery)*100).toFixed(1))}% · 熟練倍率 ${training}%`),
       element('p',maxed?'熟練度已滿':'熟練度 '+progress.xp+' / '+masteryGoal(progress.level)));
     const actions=element('div',null,'actions');
