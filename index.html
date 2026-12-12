@@ -4401,6 +4401,7 @@ function load(record, fallback = structuredClone(initial)) {
         attributeResets:whole(record.attributeResets),
         transferMaterials:whole(record.transferMaterials),
         transferStones:whole(record.transferStones),
+        memoryCandles:whole(record.memoryCandles),
         musicVolume:volumeValue(record.musicVolume,(record.backgroundMusic??record.villageMusic)===false?0:.35),
         soundVolume:volumeValue(record.soundVolume,record.combatSound===false?0:1),
         cardbook:loadCardbook(record.cardbook),
@@ -4566,7 +4567,23 @@ function activeHeroSprite(){
 const selectedTalents=()=>Object.values(save.talents);
 const talentResetCost=()=>save.talentResets ? Math.max(300,save.level*8) : 0;
 const assignedPoints=()=>Object.values(save.attrs).reduce((sum,points)=>sum+points,0);
-const attributeResetCost=()=>save.attributeResets ? Math.max(200,save.level*8) : 0;
+const memoryCandle={name:'回憶蠟燭',price:1000,iconUrl:'data:image/gif;base64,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'};
+function buyMemoryCandle(){
+  if(phase!=='camp'||save.gold<memoryCandle.price)return false;
+  save.gold-=memoryCandle.price;
+  save.memoryCandles=whole(save.memoryCandles)+1;
+  return true;
+}
+function useMemoryCandle(){
+  const points=assignedPoints();
+  if(phase!=='camp'||!whole(save.memoryCandles)||!points)return 0;
+  if(!confirm(`使用回憶蠟燭，返還 ${points} 點人物屬性？`))return 0;
+  save.memoryCandles--;
+  save.attributeResets++;
+  save.points+=points;
+  for(const attr of Object.keys(attributes))save.attrs[attr]=0;
+  return points;
+}
 const warehouseCapacity = () => rules.warehouseBase + save.warehouseLevel * rules.warehouseStep;
 const warehouseCount = () => save.bag.filter(id=>items[id].slot!=='scroll').length;
 const warehouseSpace = () => Math.max(0,warehouseCapacity()-warehouseCount());
@@ -6231,7 +6248,14 @@ function renderShop() {
   exchange.disabled=!inVillage||save.transferMaterials<rules.transferStoneCost;
   transferStock.append(shopRow('技能轉移石',`${rules.transferStoneCost} 個靈魂石碎片換 1 顆 · 持有 ${save.transferMaterials} 個碎片、${save.transferStones} 顆石`,
     undefined,exchange,gearIcon(items['skill-transfer-stone'],'shop-icon')));
-  shop.replaceChildren(summary,scrolls,transferStock,upgrades);
+
+  const consumables=element('section',null,'shop-section');
+  consumables.append(element('h3','消耗品'));
+  const buyCandle=button('購買','buy-memory-candle',true);
+  buyCandle.disabled=!inVillage||save.gold<memoryCandle.price;
+  buyCandle.setAttribute('aria-label','購買回憶蠟燭，1,000 金幣');
+  consumables.append(shopRow(memoryCandle.name,'重置人物屬性點 · 持有 '+whole(save.memoryCandles),memoryCandle.price,buyCandle,gearIcon(memoryCandle,'shop-icon')));
+  shop.replaceChildren(summary,scrolls,consumables,transferStock,upgrades);
 
   function shopRow(name,hint,price,action,icon) {
     const row=element('div',null,'shop-row');
@@ -6278,6 +6302,16 @@ function renderSupplyBag() {
     row.append(gearIcon(item),element('span',item.name),element('strong',count.toLocaleString('zh-TW')));
     pouch.append(row);
   }
+
+  const candles=element('section',null,'supply-section');
+  candles.append(element('h3','消耗品'));
+  const candleRow=element('div',null,'supply-row');
+  const useCandle=button('使用','use-memory-candle',true);
+  const candleCount=whole(save.memoryCandles);
+  useCandle.disabled=phase!=='camp'||!candleCount||!assignedPoints();
+  useCandle.setAttribute('aria-label','使用回憶蠟燭，重置人物屬性點');
+  candleRow.append(gearIcon(memoryCandle),element('span',memoryCandle.name),element('strong','×'+candleCount),useCandle);
+  candles.append(candleRow);
   const potions=element('section',null,'supply-section');
   potions.append(element('h3','遠征藥劑'));
   for(const [id,potion] of Object.entries(expeditionPotions)){
@@ -6285,7 +6319,7 @@ function renderSupplyBag() {
     row.append(gearIcon(potion),element('span',potion.name),element('strong','×'+potionStock(id)));
     potions.append(row);
   }
-  list.prepend(pouch,potions);
+  list.prepend(pouch,candles,potions);
 }
 
 function addSupplyBag() {
@@ -7162,14 +7196,15 @@ document.addEventListener('click', event => {
       log(`冒險背包擴充至 ${expeditionBagWidth()*rules.bagHeight} 格。`);
       persist();
       render();
-    } else if (action==='reset-attributes') {
-      const cost=attributeResetCost(), points=assignedPoints();
-      if (!points || save.gold<cost) return;
-      save.gold-=cost;
-      save.attributeResets++;
-      save.points+=points;
-      for (const attr of Object.keys(attributes)) save.attrs[attr]=0;
-      log(`已返還 ${points} 點屬性點。`);
+    } else if (action==='buy-memory-candle') {
+      if(!buyMemoryCandle())return;
+      log('回憶蠟燭已放入背包。');
+      persist();
+      render();
+    } else if (action==='use-memory-candle') {
+      const points=useMemoryCandle();
+      if(!points)return;
+      log('已使用回憶蠟燭，返還 '+points+' 點屬性點。');
       persist();
       render();
     } else if (action==='discard-scroll') {
