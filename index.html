@@ -1351,6 +1351,7 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 <script src="smooth-sprites.js"></script>
 <script src="forms.js"></script>
 <script src="lineage-sfx/monsters.js"></script>
+<script src="lineage-form-sfx/forms.js"></script>
 <script>
 (() => {
 "use strict";
@@ -4744,19 +4745,23 @@ const lineageMonsterSounds=window.lineage270MonsterSounds??{};
 const combatBuffers={};
 const lineageLoading=new Map();
 let loadingCombatClips;
-async function playLineageSound(id,delay=0,volume=.6){
+const lineageFormSounds=window.lineageFormSounds??{};
+function playFormSound(clip,delay=0,volume=.55){
+  if(clip)void playLineageSound(clip.file,delay,volume,'lineage-form-sfx');
+}
+async function playLineageSound(id,delay=0,volume=.6,folder='lineage-sfx'){
   if(!id||!soundLevel())return;
   prepareCombatAudio();
   if(!audio)return;
-  const key='lineage270-'+id;
-  if(!lineageLoading.has(id)){
-    lineageLoading.set(id,fetch('lineage-sfx/'+id+'.wav')
+  const key=folder+'/'+id;
+  if(!lineageLoading.has(key)){
+    lineageLoading.set(key,fetch(folder+'/'+(typeof id==='number'?id+'.wav':id))
       .then(response=>response.ok?response.arrayBuffer():Promise.reject())
       .then(bytes=>audio.decodeAudioData(bytes))
       .then(buffer=>{combatBuffers[key]=buffer;})
-      .catch(()=>lineageLoading.delete(id)));
+      .catch(()=>lineageLoading.delete(key)));
   }
-  await lineageLoading.get(id);
+  await lineageLoading.get(key);
   if(soundLevel())playCombatClip(key,delay,volume);
 }
 function prepareCombatAudio() {
@@ -6822,12 +6827,20 @@ function markEvents(start) {
   const impact=attacks.find(event=>event.crit)??attacks[0]??recent.find(event=>event.style==='enemy');
   const hitEvent=attacks.find(event=>event.source===run);
   const hurtEvent=recent.find(event=>event.style==='enemy'&&event.target===run&&event.text!=='抵擋');
+  const formName=run.form?.name;
+  const formSounds=lineageFormSounds[formName];
+  if(hitEvent&&(hitEvent.style==='sword'||hitEvent.style==='arrow')){
+    playFormSound(formSounds?.attack,0,.5);
+  }
   if(hitEvent){
     const sound=lineageMonsterSounds[hitEvent.target.name]?.hit;
     if(sound)void playLineageSound(sound,world.flight(hitEvent),.65);
     else play(false,hitEvent);
   }else if(impact&&!hurtEvent)play(false,impact);
-  if(hurtEvent&&run.hp>0)void playLineageSound(lineageVoices[run.classId].hurt[Math.floor(Math.random()*2)],0,.55);
+  if(hurtEvent&&run.hp>0){
+    if(formName)playFormSound(formSounds?.hurt);
+    else void playLineageSound(lineageVoices[run.classId].hurt[Math.floor(Math.random()*2)],0,.55);
+  }
   const fallen=new Set();
   for(const event of attacks){
     if(!event.killed||fallen.has(event.target))continue;
