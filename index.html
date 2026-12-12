@@ -1238,7 +1238,20 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
   }
 }
 </style>
-</head>
+<style>
+.carried-detail-dialog{
+  width:min(440px,calc(100% - 24px));max-height:80dvh;overflow:auto;
+  background:#3b3b46 var(--lineage-pc-stone) repeat;
+  border:4px solid #756044;border-image:var(--lineage-pc-hotframe) 5 round;
+  border-radius:0;
+}
+.carried-detail-dialog .dialog-heading{
+  background:#3b3b46 var(--lineage-pc-stone) repeat;
+  border-bottom:3px solid #756044;border-image:var(--lineage-pc-hotframe) 5 round;
+}
+.carried-detail-dialog>.item{padding:12px}
+.carried-detail-dialog>.ivory-action{margin:0 12px 12px}
+</style></head>
 <body>
 <header><div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>Lootineage</h1></div></div></header>
 <main>
@@ -4970,8 +4983,8 @@ function lootRotationIcon(item,rotation,className){
   return holder;
 }
 function itemRow(id, kind, index) {
-  const loot=kind==='pending'||kind==='loot-preview';
-  const rotation=loot?(run.pending[index]?.rotated??0):0;
+  const loot=kind==='pending'||kind==='loot-preview'||kind==='carried-detail';
+  const rotation=loot?((kind==='carried-detail'?run.bag:run.pending)[index]?.rotated??0):0;
   const item = items[id];
   const quality = item.quality ?? 'common';
   const scroll=item.slot==='scroll';
@@ -5034,8 +5047,32 @@ function itemRow(id, kind, index) {
     actions.append(button(`售 ${item.value}`,`sell:${index}`));
     row.append(actions);
   }
-  if (!scroll && (kind==='pending' || kind==='bag' || kind==='loot-preview')) row.append(equipmentComparison(id));
+  if (!scroll && (kind==='pending' || kind==='bag' || kind==='loot-preview' || kind==='carried-detail')) row.append(equipmentComparison(id));
   return row;
+}
+function showCarriedDetails(index,interactive){
+  const entry=run?.bag[index];
+  if(!entry)return;
+  const dialog=element('dialog',null,'game-dialog carried-detail-dialog');
+  dialog.setAttribute('aria-label','裝備詳情');
+  const heading=element('div',null,'dialog-heading');
+  const close=element('button','×','ivory-action');
+  close.setAttribute('aria-label','關閉裝備詳情');
+  close.onclick=()=>dialog.close();
+  heading.append(element('h2','裝備詳情'),close);
+  dialog.append(heading,itemRow(entry.id,'carried-detail',index));
+  if(interactive){
+    const move=element('button','移動裝備','ivory-action');
+    move.onclick=()=>{
+      dialog.close();
+      selected={source:'carried',index,rotated:entry.rotated};
+      render();
+    };
+    dialog.append(move);
+  }
+  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+  document.body.append(dialog);
+  dialog.showModal();
 }
 function bagGrid(interactive) {
   const wrap = element('div',null,'bag-layout');
@@ -5064,13 +5101,17 @@ function bagGrid(interactive) {
   bag.forEach((entry,index) => {
     const [w,h] = footprint(entry.id,entry.rotated);
     const item = items[entry.id];
-    const tile = interactive && !active ? button('',`select-carried:${index}`) : element('span');
+    const tile = !active ? element('button') : element('span');
     tile.className = `bag-piece quality-${item.quality ?? 'common'}${ignore === index ? ' moving' : ''}`;
     tile.style.gridArea = `${entry.y+1} / ${entry.x+1} / span ${h} / span ${w}`;
     applyShape(tile,entry.id,entry.rotated);
     tile.title = `${item.name} · ${w} × ${h}`;
     if (interactive) tile.dataset.bagDrag = `carried:${index}`;
-    if (tile.tagName === 'BUTTON') tile.setAttribute('aria-label',`整理${item.name}，${w} × ${h} 格`);
+    if(tile.tagName==='BUTTON'){
+      tile.type='button';
+      tile.setAttribute('aria-label','查看'+item.name+'的裝備詳情');
+      tile.addEventListener('click',()=>showCarriedDetails(index,interactive));
+    }
     tile.append(item.iconUrl ? lootRotationIcon(item,entry.rotated,'bag-weapon-icon') : element('b',item.icon));
     if (item.slot==='scroll') tile.classList.add('bag-scroll');
     else tile.append(element('small',item.name));
@@ -5594,11 +5635,16 @@ function skillHeading(id,name,status,stacks){
   const heading=element('h3',null,'lineage-skill-heading');
   const icon=equippedSkillIcon(id,name,stacks);
   if(icon)heading.append(icon);
-  heading.append(element('span',name+' · '+status));
+  heading.append(element('span',name+' · '+status+(stacks?' · 裝備疊層 '+stacks+'/3':'')));
   return heading;
 }
 function visibleSkillDetail(id,ability,stacks){
   switch(id){
+    case 'daylight': {
+      const potency=equippedSkillPotency(id,save.gear,save.mastery);
+      const recovery=Math.ceil(ability.heal*skillStrength[stacks]*potency);
+      return `每 ${ability.healEvery} 回合回復 ${recovery} 點生命，持續 ${ability.duration} 回合。`;
+    }
     case 'thornArmor':
       return stacks
         ? `受到貼身攻擊且扣血時，反傷等於自身護甲的 ${Number((ability.ratios[stacks]*equippedSkillPotency(id,save.gear)*100).toFixed(2))}%，至少 1 點。`
