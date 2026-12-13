@@ -2079,11 +2079,11 @@ function commissionRewardBases(spell,classId){
   const candidates=Object.hasOwn(knightPassives,spell)?[...mageCommissionBases,'dagger','greatsword','shield']:mageCommissionBases;
   return candidates.filter(id=>canEquipItem(items[id],classId)&&canReceiveNewSkill(items[id],spell)&&spellEligible(id,items[id],spell));
 }
-function skillCommissionReward(spell,baseId='hood',classId=Object.hasOwn(knightPassives,spell)?'knight':undefined) {
+function skillCommissionReward(spell,baseId='hood',classId=Object.hasOwn(knightPassives,spell)?'knight':undefined,rng=Math.random) {
   if(!skillCommissionSpells.includes(spell))return null;
   if(classId?!commissionSkillAllowed(spell,classId)||!commissionRewardBases(spell,classId).includes(baseId):!mageCommissionBases.includes(baseId)||!canReceiveNewSkill(items[baseId],spell))return null;
   const tier=Object.keys(affixCounts)[knightSpellTiers[spell]];
-  const base=tier==='common' ? baseId : baseId+':'+tier+':sturdy';
+  const base=rollSlotEquipment(baseId,tier,items[baseId].gearTier??1,rng);
   const id=`${base}~${spell}`;
   return restoreKnightItem(id) ? id : null;
 }
@@ -2169,6 +2169,67 @@ const weaponAffixes={
   stunChance:{label:'暈眩機率',weight:10,range:[3,8],percent:true},
 };
 
+const equipmentAffixDefs={
+  ...weaponAffixes,
+  spell:{label:'法術',weight:16,range:[1,2],convert:depthScale},
+  dodge:{label:'閃避',weight:10,range:[1,2],percent:true},
+};
+const coreAffixes=['str','agi','int'];
+const offenseAffixes=['attack','spell','crit','critDamage'];
+const defenseAffixes=['armor','health','mana','magicArmor'];
+const slotAffixes={
+  weapon:[...offenseAffixes,'manaRegen','attackSpeed','stunChance','lifeOnKill'],
+  offhand:[...offenseAffixes,'manaRegen'],
+  gloves:[...offenseAffixes,'dodge'],
+  ring:[...offenseAffixes,'manaRegen'],
+  ring2:[...offenseAffixes,'manaRegen'],
+  amulet:[...offenseAffixes,'manaRegen'],
+  helmet:defenseAffixes,
+  armor:defenseAffixes,
+  shirt:defenseAffixes,
+  cloak:defenseAffixes,
+  belt:[...defenseAffixes,'dodge','manaRegen'],
+  boots:[...defenseAffixes,'dodge'],
+  earring:[...offenseAffixes,'manaRegen'],
+};
+function equipmentAffixPool(baseId){
+  const slot=items[baseId]?.slot;
+  return Object.hasOwn(slotAffixes,slot)
+    ? [...coreAffixes,...slotAffixes[slot]].filter(key=>eligible(baseId,key)) : [];
+}
+function affixEntryKey(entry){return entry.split('.',1)[0];}
+function affixCountFor(entries,key){return entries.filter(entry=>affixEntryKey(entry)===key).length;}
+function sampleEquipmentAffix(pool,entries,rng){
+  const options=pool.filter(key=>affixCountFor(entries,key)<2);
+  let weight=rng()*options.reduce((sum,key)=>sum+equipmentAffixDefs[key].weight,0);
+  const key=options.find(key=>(weight-=equipmentAffixDefs[key].weight)<0)??options.at(-1);
+  if(!key)return null;
+  const [min,max]=equipmentAffixDefs[key].range;
+  return key+'.'+(min+Math.floor(rng()*(max-min+1)));
+}
+function applyEquipmentAffix(item,entry,depth){
+  const [key,rollText,...extra]=entry.split('.');
+  const def=equipmentAffixDefs[key];
+  const roll=Number(rollText);
+  if(!def||extra.length||!Number.isInteger(roll)||String(roll)!==rollText||roll<def.range[0]||roll>def.range[1])return false;
+  const amount=def.convert?def.convert(roll,depth):roll;
+  item[key]=(item[key]??0)+amount*(def.percent?.01:1);
+  item.affixLines.push(def.label+' +'+amount+(def.percent?'%':''));
+  return true;
+}
+function rollSlotEquipment(baseId,quality,depth,rng){
+  const count=affixCounts[quality];
+  if(!count)return baseId;
+  const pool=equipmentAffixPool(baseId),entries=[];
+  while(entries.length<count){
+    const entry=sampleEquipmentAffix(pool,entries,rng);
+    if(!entry)return baseId;
+    entries.push(entry);
+  }
+  const id=[baseId,quality,'a3-'+depth,entries.sort().join(',')].join(':');
+  return restoreKnightItem(id)?id:baseId;
+}
+
 function eligible(baseId,key) {
   if (key==='attackSpeed') return equipmentFamily(baseId)==='dagger';
   if (key==='stunChance') return equipmentFamily(baseId)==='mace';
@@ -2208,7 +2269,7 @@ function enhancementOdds(item,scroll) {
   const unchanged=1-success-breakChance;
   return [[1,success],...(unchanged>1e-9?[[0,unchanged]]:[]),[null,breakChance]];
 }
-function enhancementKeys(baseId) {
+function legacyEnhancementKeys(baseId) {
   const type=enhancementType(items[baseId]);
   if(type==='weapon')return Object.keys(weaponAffixes).filter(key=>eligible(baseId,key)&&(!items[baseId].staff||!['attack','str','critDamage'].includes(key)));
   return type==='armor'?['armor','magicArmor','health','mana','crit','lifeOnKill']
@@ -2235,7 +2296,8 @@ function restoreEnhancedItem(id) {
   const startingRank=rarities[item.quality??'common'].bonus;
   const currentRank=Math.max(startingRank,Math.min(4,peak-enhancementSafety(item)-1));
   const legacyRank=item.safeEnhancement===6?Math.max(startingRank,Math.min(4,peak-5)):currentRank;
-  const relative=savedRank?.match(/^v2r([0-4])b([0-4])$/);
+  const v3=savedRank?.match(/^v3r([0-4])b([0-4])l([0-4])$/);
+  const relative=v3??savedRank?.match(/^v2r([0-4])b([0-4])$/);
   if(!relative&&savedRank!==undefined&&(item.safeEnhancement!==6||!/^r[0-4]$/.test(savedRank)))return false;
   const rank=relative?Number(relative[1]):savedRank===undefined?legacyRank:Number(savedRank.slice(1));
   const preservedRank=relative?Number(relative[2]):rank;
@@ -2245,15 +2307,27 @@ function restoreEnhancedItem(id) {
   const existing=originalEnhancementKeys(source);
   const additions=extra?extra.split(','):[];
   if(additions.length!==(rank>startingRank?Math.max(0,rank-existing.length):0))return false;
-  const allowed=enhancementKeys(baseId);
-  if(new Set(additions).size!==additions.length||additions.some(key=>!allowed.includes(key)||existing.includes(key)))return false;
+  const legacyCount=v3?Number(v3[3]):additions.length;
+  if(legacyCount>additions.length)return false;
+  const legacyAdds=additions.slice(0,legacyCount);
+  const newAdds=additions.slice(legacyCount);
+  const allowed=legacyEnhancementKeys(baseId);
+  if(new Set(legacyAdds).size!==legacyAdds.length||legacyAdds.some(key=>!allowed.includes(key)||existing.includes(key)))return false;
+  const pool=equipmentAffixPool(baseId);
+  const counts=[...existing,...legacyAdds];
+  for(const entry of newAdds){
+    const key=affixEntryKey(entry);
+    if(!pool.includes(key)||affixCountFor(counts,key)>=2)return false;
+    counts.push(entry);
+  }
   const upgraded={...item,name:level?'+'+level+' '+item.name:item.name,enhancement:level,
     quality:enhancementQualities[rank],value:item.value+level*2,
     affixLines:[...(item.affixLines??[])]};
   if(rank>startingRank){
     upgraded.value=Math.round(item.value*rarities[upgraded.quality].price/rarities[item.quality??'common'].price)+level*2;
-    upgraded.affixLines=[];
-    for(const [index,key] of [...existing,...additions].entries()){
+    if(!v3||legacyCount||preservedRank>startingRank){
+      upgraded.affixLines=[];
+      for(const [index,key] of [...existing,...legacyAdds].entries()){
       const def=weaponAffixes[key]??{label:'法術',range:[1,2]};
       const previous=(item[key]??0)-(base[key]??0);
       const scalar=(def.percent||key==='crit'||key==='critDamage') ? .01 : 1;
@@ -2263,8 +2337,16 @@ function restoreEnhancedItem(id) {
       const value=previous>0?(Math.round(previous/scalar)+increase)*scalar
         :(initial+(keepLegacyRoll?preservedRank-1:index))*scalar;
       upgraded[key]=(base[key]??0)+value;
-      upgraded.affixLines.push(def.label+' +'+Math.round(value/scalar)+(scalar===.01?'%':''));
+        upgraded.affixLines.push(def.label+' +'+Math.round(value/scalar)+(scalar===.01?'%':''));
+      }
+    }else if(item.affix && existing.length){
+      const [key]=existing;
+      const def=equipmentAffixDefs[key];
+      const amount=((item[key]??0)-(base[key]??0))*(def.percent?100:1);
+      upgraded.affixLines.push(def.label+' +'+Math.round(amount)+(def.percent?'%':''));
     }
+    const depth=Number(source.split(':')[2]?.match(/^a3-(\d+)$/)?.[1])||base.gearTier||1;
+    for(const entry of newAdds)if(!applyEquipmentAffix(upgraded,entry,depth))return false;
   }
   if(type==='weapon'){
     if(item.staff&&item.damageManaDiscount){
@@ -2302,15 +2384,22 @@ function enhanceEquipment(id,scrollId,rng=Math.random) {
   const original=items[source], rank=rarities[original.quality??'common'].bonus;
   const earnedRank=rarities[item.quality??'common'].bonus;
   const target=peak>Number(oldPeak??0)?Math.max(earnedRank,relativeEnhancementRank(original,peak)):earnedRank;
-  const preservedRank=savedRank?.startsWith('v2')?Number(savedRank.at(-1)):earnedRank;
+  const oldV3=savedRank?.match(/^v3r([0-4])b([0-4])l([0-4])$/);
+  const preservedRank=oldV3?Number(oldV3[2]):savedRank?.startsWith('v2')?Number(savedRank.at(-1)):earnedRank;
   const originalKeys=originalEnhancementKeys(source);
   const additions=extra?extra.split(','):[];
-  const pool=enhancementKeys(source.split(/[:~]/,1)[0]).filter(key=>!originalKeys.includes(key)&&!additions.includes(key));
+  const legacyCount=oldV3?Number(oldV3[3]):additions.length;
+  const pool=equipmentAffixPool(source.split(/[:~]/,1)[0]);
+  const previousCount=additions.length;
   while(target>rank&&additions.length+originalKeys.length<target){
-    additions.push(pool.splice(Math.floor(rng()*pool.length),1)[0]);
+    const entry=sampleEquipmentAffix(pool,[...originalKeys,...additions],rng);
+    if(!entry)return undefined;
+    additions.push(entry);
   }
-  const parts=[source,level,peak,additions.join(',')];
-  parts.push('v2r'+target+'b'+preservedRank);
+  const tag=oldV3||additions.length>previousCount
+    ? 'v3r'+target+'b'+preservedRank+'l'+legacyCount
+    : 'v2r'+target+'b'+preservedRank;
+  const parts=[source,level,peak,additions.join(','),tag];
   const result=parts.join('!');
   return restoreKnightItem(result)?result:undefined;
 }
@@ -2364,7 +2453,21 @@ function restoreKnightItem(id) {
     return true;
   }
   const [baseId,quality,depthText,rollText,...rest]=id.split(':');
-  // Non-weapon drops keep their existing affix and scale it with the route.
+  const slotTier=depthText?.match(/^a3-([1-9]\d{0,2})$/);
+  if(slotTier){
+    if(rest.length||!items[baseId]||!Object.hasOwn(affixCounts,quality)||!rollText)return false;
+    const entries=rollText.split(','),pool=equipmentAffixPool(baseId);
+    if(entries.length!==affixCounts[quality])return false;
+    const base=items[baseId];
+    const item={...base,quality,affixLines:[],value:Math.round(base.value*rarities[quality].price)};
+    for(const entry of entries){
+      const key=affixEntryKey(entry);
+      if(!pool.includes(key)||affixCountFor(entries,key)>2||!applyEquipmentAffix(item,entry,Number(slotTier[1])))return false;
+    }
+    items[id]=item;
+    return true;
+  }
+  // Legacy drop identifiers retain their original rolls and eligibility.
   if (!rest.length && !knightWeapons.has(equipmentFamily(baseId)) && /^d[1-9]$/.test(rollText??'')) {
     const base=items[`${baseId}:${quality}:${depthText}`];
     const affix=Object.hasOwn(affixes,depthText) ? affixes[depthText] : null;
@@ -2395,24 +2498,6 @@ function restoreKnightItem(id) {
   items[id]=item;
   return true;
 }
-
-function rollKnightWeapon(baseId,quality,depth,rng) {
-  if (!knightWeapons.has(equipmentFamily(baseId))) return null;
-  const count=affixCounts[quality];
-  if (!count) return baseId;
-  const pool=Object.keys(weaponAffixes).filter(key=>eligible(baseId,key));
-  const rolls=[];
-  for (let i=0;i<count;i++) {
-    let roll=rng()*pool.reduce((sum,key)=>sum+weaponAffixes[key].weight,0);
-    const selected=pool.findIndex(key=>(roll-=weaponAffixes[key].weight)<0);
-    const [key]=pool.splice(selected,1);
-    const [min,max]=weaponAffixes[key].range;
-    rolls.push(key+'.'+(min+Math.floor(rng()*(max-min+1))));
-  }
-  const id=[baseId,quality,depth,rolls.sort().join(',')].join(':');
-  return restoreKnightItem(id) ? id : baseId;
-}
-
 
 const maxCharacterLevel=100;
 const talentRows=[
@@ -2797,7 +2882,7 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery) {
   const rangedAttack=Math.min(agi,36)+Math.floor(Math.max(0,agi-36)*.45);
   const int=((stats.int??0)+equipped.reduce((sum,item)=>sum+(item.int??0),0))*(1+(collection?.intelligence??0));
   const bonus={attack:projectile?rangedAttack:str,armor:0,magicArmor:0,health:str*3,mana:int*4,spell:int*2,
-    crit:agi*.01,dodge:agi*.01,lifeOnKill:0,manaRegen:0};
+    crit:agi*.006,dodge:agi*.0075,lifeOnKill:0,manaRegen:0};
   for (const item of equipped) {
     for (const key of Object.keys(bonus)) bonus[key]+=item[key]??0;
   }
@@ -2825,6 +2910,7 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery) {
     weapon:equipmentFamily(gear.weapon),armorStacks:equippedSkillStacks('reinforcedArmor',gear),
     passives:Object.keys(knightPassives).filter(id=>passive(id)>0).length,
   });
+  const critCap=isElf&&(projectile?wind===3:fire===3)?.55:.40;
   return {
     ...bonus,...talented,classTalent,collection,
     armor:bonus.armor*(1+(collection?.armor??0)),
@@ -2848,7 +2934,7 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery) {
     reflectRatio:classId==='knight' ? knightPassives.thornArmor.ratios[equippedSkillStacks('thornArmor',gear)]*potency('thornArmor') : 0,
     magicReduction:knightPassives.shieldDefense.ratio*passive('shieldDefense'),
     swordCounter:classId==='knight'?knightPassives.swordCounter.ratios[equippedSkillStacks('swordCounter',gear)]*potency('swordCounter'):0,
-    crit:Math.min(.55,rules.critChance+bonus.crit+talented.critBonus), dodge:Math.min(.40,bonus.dodge),
+    crit:Math.min(critCap,rules.critChance+bonus.crit+talented.critBonus), dodge:Math.min(.40,bonus.dodge),
   };
 }
 function equippedAbilities(gear,classId) {
@@ -3891,12 +3977,7 @@ function loot(run) {
     baseId=dragonElfArmorDrops[run.rng()<.5?0:1][0];
   }
   const affixDepth=Math.min(run.index+1+tier,4+tier);
-  let id=rollKnightWeapon(baseId,quality,affixDepth,run.rng);
-  if (!id && quality!=='common') {
-    const pool=Object.keys(affixes).filter(key=>key!=='warded'||items[baseId].enhancesMagicArmor);
-    id=`${baseId}:${quality}:${pool[Math.floor(run.rng()*pool.length)]}`;
-  }
-  const dropId=id??baseId;
+  const dropId=rollSlotEquipment(baseId,quality,affixDepth,run.rng);
   if(run.classId==='elf'&&dragonElfArmorDrops.some(([id])=>id===baseId)){
     const stats=run.stats;
     const earth=stats?.earth??0, water=stats?.water??0;
@@ -4719,14 +4800,14 @@ function migrateLegacyEnhancement(id,position){
   if(typeof id!=='string'||!id.includes('!'))return id;
   const [enhanced,skill]=id.split('@');
   const [source,level,peak,extra,rankTag]=enhanced.split('!');
-  if(rankTag?.startsWith('v2')||!restoreKnightItem(id))return id;
+  if(/^v[23]r/.test(rankTag??'')||!restoreKnightItem(id))return id;
   const item=items[id],base=items[source];
   const currentRank=rarities[item.quality??'common'].bonus;
   const target=relativeEnhancementRank(base,Number(level));
   if(target<=currentRank)return id;
   const originalKeys=originalEnhancementKeys(source);
   const additions=extra?extra.split(','):[];
-  const pool=enhancementKeys(source.split(/[:~]/,1)[0])
+  const pool=legacyEnhancementKeys(source.split(/[:~]/,1)[0])
     .filter(key=>!originalKeys.includes(key)&&!additions.includes(key));
   const missing=target-originalKeys.length-additions.length;
   if(pool.length<missing)return id;
