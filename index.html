@@ -3123,7 +3123,7 @@ function spawnCaveWave(run) {
   return true;
 }
 
-function path(run, start, goal, approachScore) {
+function path(run, start, goal, approachScore, blocked) {
   const queue = [{ x: start.x, y: start.y, first: null }];
   const seen = new Set([positionKey(start)]);
   let bestStep = null;
@@ -3139,7 +3139,7 @@ function path(run, start, goal, approachScore) {
     }
     for (const [dx, dy] of pathDirections) {
       const x = current.x + dx, y = current.y + dy, key = `${x},${y}`;
-      if (!run.cells.has(key) || seen.has(key) || run.enemies.some(e => e !== start && e.x === x && e.y === y)) continue;
+      if (!run.cells.has(key) || seen.has(key) || blocked?.(x,y) || run.enemies.some(e => e !== start && e.x === x && e.y === y)) continue;
       seen.add(key);
       queue.push({ x, y, first: current.first ?? { x, y } });
     }
@@ -3469,17 +3469,27 @@ function step(run, gear, events) {
       events.push({x:run.x,y:run.y,fromX:pet.x,fromY:pet.y,source:pet,style:'pet',text:`+${restore} MP`,color:'#a6c7ef'});
     }
   }
+  let ownerDistances;
   for(const ally of run.summons??[]){
     if(ally.hp<=0)continue;
-    const foes=[...run.enemies].sort((a,b)=>distance(ally,a)-distance(ally,b));
-    const adjacent=foes.find(foe=>distance(ally,foe)===1);
-    if(adjacent&&run.tick>=ally.nextAttackTick){
+    const adjacent=run.enemies.find(foe=>distance(ally,foe)===1);
+    const ownerDistance=(ownerDistances??=terrainDistances(run)).get(positionKey(ally))??Infinity;
+    const outOfLeash=ownerDistance>6;
+    if(adjacent&&!outOfLeash&&run.tick>=ally.nextAttackTick){
       const due=ally.nextAttackTick;
       ally.nextAttackTick=(run.tick-due<1?due:run.tick)+ally.cadence;
       message=damageFoe(run,adjacent,Math.max(1,ally.attack*(1+(run.form?.stat==='召喚攻擊繼承率'?run.form.power:0))-Math.floor(adjacent.armor*.35)),events,'sword',false,undefined,ally)||message;
-    }else if(!adjacent&&run.tick%2===0){
-      const next=path(run,ally,tile=>foes.some(foe=>distance(tile,foe)===1)
-        &&!run.summons.some(other=>other!==ally&&other.hp>0&&distance(other,tile)===0));
+    }else if((!adjacent||outOfLeash)&&run.tick%2===0){
+      const occupied=(x,y)=>(run.x===x&&run.y===y)
+        ||run.summons.some(other=>other!==ally&&other.hp>0&&other.x===x&&other.y===y);
+      const chase=!outOfLeash&&run.enemies.length
+        ? path(run,ally,tile=>run.enemies.some(foe=>distance(tile,foe)===1),undefined,occupied)
+        : null;
+      const ownerScore=tile=>ownerDistances.get(positionKey(tile))??Infinity;
+      const follow=!chase&&ownerDistance>2
+        ? path(run,ally,tile=>ownerScore(tile)<=2,ownerScore,occupied)
+        : null;
+      const next=chase||follow;
       if(next)Object.assign(ally,next);
     }
   }
