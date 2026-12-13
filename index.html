@@ -1777,7 +1777,7 @@ const abilities = {
   lightArrow:{name:'光箭',type:'commonAttack',mana:6,delay:5,range:5,damage:13,detail:'以光箭擊中 5 格內且視線可及的敵人。'},
   fireball:{name:'燃燒的火球',effectColor:'#ee9452',type:'commonAttack',mageOnly:true,mana:9,delay:7,range:5,radius:2,minimumTargets:2,damage:14,scale:.9,detail:'對目標周圍 2 格內的敵人造成火焰傷害。'},
   vampiricTouch:{name:'吸血鬼之吻',effectColor:'#ed758e',type:'commonAttack',mageOnly:true,mana:8,delay:8,range:4,damage:16,detail:'依命中實際傷害吸血。疊層吸血比例為 32%、43%、52%，單次回復最多 12% 最大生命。'},
-  summoning:{name:'召喚術',type:'magePassive',mageOnly:true,detail:'每層召喚兩隻，保留 20% 最大 MP。隨疊層改為白肥、黑肥、魔狼。'},
+  summoning:{name:'召喚術',type:'magePassive',mageOnly:true,detail:'每層召喚兩到四隻，並降低可用法力上限。隨疊層改為白肥、黑肥、魔狼。'},
   holyBarrier:{name:'聖結界',type:'magePassive',mageOnly:true,detail:'持續降低受到的物理和魔法傷害。'},
   meditation:{name:'冥想術',type:'magePassive',mageOnly:true,detail:'增加戰鬥中的自然回魔量。'},
   holyWeapon:{name:'神聖武器',type:'commonBuff',mana:8,delay:20,duration:14,damage:1,undeadDamage:2,detail:'普攻傷害 +1；對不死系另外 +2，持續 14 回合。'},
@@ -2852,6 +2852,8 @@ function equippedAbilities(gear,classId) {
   return [...new Set(wornItems(gear).map(item=>item.ability).filter(id=>id&&(!classId||spellClassAllowed(abilities[id],classId))))];
 }
 function activeSpell(gear,id,classId) {
+  if(id==='mend'&&classId==='mage'&&equippedSkillStacks(id,gear)===3&&equippedSkillStacks('summoning',gear)===3)
+    return {...abilities[id],name:'體力回復術'};
   const rank=classId==='mage'?equippedSkillStacks(id,gear):0;
   const evolution=mageSpellFamilies[id]?.[rank-1];
   if(classId==='elf'&&(id==='elfWind'||id==='elfFire')){
@@ -3031,13 +3033,15 @@ function startMageFloor(run) {
   const rank=summoningRanks[stats.summonRank-1];
   if(!rank)return;
   run.mp=Math.min(run.mp,usableMana(stats));
-  const hp=Math.max(1,Math.round(stats.maxHp*rank.hp*(1+(stats.collection?.summonHealth??0))*(stats.summonPotency??1)*(1+(stats.classTalent?.summonHp??0))));
-  const attack=Math.max(1,Math.round((abilities.lightArrow.damage+stats.spell)*(rank.damage+(stats.collection?.summonInheritance??0))*(stats.summonPotency??1)*(1+(stats.classTalent?.summonDamage??0))));
+  const wolfRank=stats.summonRank===3;
+  const hp=Math.max(1,Math.round(stats.maxHp*rank.hp*(wolfRank?1.6:1)*(1+(stats.collection?.summonHealth??0))*(stats.summonPotency??1)*(1+(stats.classTalent?.summonHp??0))));
+  const summonHp=hp*(wolfRank?1.15:1);
+  const attack=Math.max(1,Math.round((abilities.lightArrow.damage+stats.spell)*(rank.damage*(wolfRank?2:1)+(stats.collection?.summonInheritance??0))*(stats.summonPotency??1)*(1+(stats.classTalent?.summonDamage??0))));
   const positions=[[run.x-1,run.y],[run.x+1,run.y],[run.x,run.y-1],[run.x,run.y+1]]
     .filter(([x,y])=>run.cells.has(x+','+y));
-  run.summons=Array.from({length:2},(_,i)=>{
+  run.summons=Array.from({length:stats.summonRank+1},(_,i)=>{
     const [x,y]=positions[i]??[run.x,run.y];
-    return {...rank,cadence:rank.cadence/(1+(stats.collection?.summonHaste??0)),x,y,hp,maxHp:hp,attack,summoned:true,nextAttackTick:2+i};
+    return {...rank,cadence:rank.cadence/(1+(stats.collection?.summonHaste??0)),x,y,hp:summonHp,maxHp:summonHp,attack,summoned:true,nextAttackTick:2+i};
   });
 }
 function expeditionDifficulty(index) {
@@ -3221,6 +3225,7 @@ function hit(run, enemy, attack, events, style, weaponStats, flat=0, primary=tru
   return damageFoe(run,enemy,damage,events,style,crit,weaponStats);
 }
 function damageFoe(run,enemy,damage,events,style,crit=false,weaponStats,attacker=run) {
+  if(attacker===run&&style!=='reflect'&&run.stats?.summonRank===3&&run.summons?.some(ally=>ally.hp>0))damage=Math.max(1,damage*.85);
   enemy.hp-=damage;
   events.push({ x: enemy.x, y: enemy.y, fromX: style === 'pet' ? run.companion.x : attacker.x, fromY: style === 'pet' ? run.companion.y : attacker.y, target: enemy, source: style === 'reflect' ? undefined : style === 'pet' ? run.companion : attacker, style, crit, killed: enemy.hp <= 0, text: String(Math.round(damage)), color: crit ? '#ffd78c' : '#faf0d4' });
   if (enemy.hp>0 && (style==='sword' || style==='arrow') && weaponStats?.stunChance && run.tick>=(enemy.stunImmuneUntil??0) && run.rng()<weaponStats.stunChance) {
@@ -3285,6 +3290,25 @@ function polearmTargets(run,primary,range){
   targets.sort((a,b)=>a.angle-b.angle||distance(run,a.foe)-distance(run,b.foe));
   return targets.slice(0,range-1).map(({foe})=>foe);
 }
+const cardinalNeighbors=({x,y})=>[{x,y:y-1},{x:x+1,y},{x:x-1,y},{x,y:y+1}];
+function windRetreat(run,range,onlyFarther){
+  const distanceToFoes=tile=>Math.min(...run.enemies.map(foe=>distance(tile,foe)));
+  const safe=tile=>run.cells.has(tile.x+','+tile.y)&&distanceToFoes(tile)>1;
+  const first=cardinalNeighbors(run).filter(safe);
+  const second=first.flatMap(cardinalNeighbors).filter(tile=>distance(run,tile)===2&&safe(tile));
+  const current=distanceToFoes(run);
+  return (onlyFarther?[...first,...second]:second)
+    .filter(tile=>(!onlyFarther||distanceToFoes(tile)>current)&&target({...run,...tile},range))
+    .sort((a,b)=>distanceToFoes(b)-distanceToFoes(a)||distance(run,b)-distance(run,a))[0];
+}
+function pushWindTarget(run,enemy){
+  const safe=tile=>run.cells.has(tile.x+','+tile.y)&&run.enemies.every(other=>other===enemy||distance(other,tile)>0);
+  const first=cardinalNeighbors(enemy).find(tile=>distance(run,tile)>distance(run,enemy)&&safe(tile));
+  if(!first)return;
+  const second={x:2*first.x-enemy.x,y:2*first.y-enemy.y};
+  Object.assign(enemy,safe(second)?second:first);
+  enemy.windResumePursuit=run.tick+2;
+}
 function step(run, gear, events) {
   const stats=run.stats ?? characterStats(gear);
   const {attack,armor,range,dodge}=stats;
@@ -3320,7 +3344,17 @@ function step(run, gear, events) {
   }
   if (run.destination && distance(run,run.destination)===0) run.destination=null;
   const autoMelee = !projectile && !run.destination && run.autoWalk!==false;
-  const nearby = target(run, range);
+  const windKite=run.classId==='elf'&&projectile&&stats.wind===3&&run.autoWalk!==false&&!run.destination;
+  let nearby=target(run,range);
+  if(windKite&&run.tick>=(run.nextKiteTick??0)&&run.enemies.some(foe=>distance(run,foe)<=2)){
+    const retreat=windRetreat(run,range,true);
+    if(retreat){
+      Object.assign(run,retreat);
+      run.nextKiteTick=run.tick+1;
+      talentMovement(run);
+      nearby=target(run,range);
+    }
+  }
   const inRange = foe=>distance(run,foe)<=range && lineClear(run,run,foe);
   const canReachFrom=(tile,foe)=>distance(tile,foe)<=range && lineClear(run,tile,foe);
   let approach = null;
@@ -3345,12 +3379,19 @@ function step(run, gear, events) {
     }
   } else run.engaged=null;
 
-  const enemy=autoMelee && run.engaged && inRange(run.engaged) ? run.engaged : nearby;
+  let enemy=autoMelee && run.engaged && inRange(run.engaged) ? run.engaged : nearby;
+  if(windKite&&run.greenPortal?.tier==='red'&&run.index<2){
+    for(const foe of run.enemies){
+      if(foe.hp>0&&inRange(foe)&&(!enemy||foe.hp<enemy.hp))enemy=foe;
+    }
+  }
   let message = '';
   const due=run.nextAttackTick ?? 2;
   if (enemy && run.tick+1e-9>=due) {
     const sweep=items[gear.weapon].reach?polearmTargets(run,enemy,range):[];
+    const first=events.length;
     message=hit(run,enemy,projectile?rangedPower(run,enemy,stats):attack,events,projectile?'arrow':'sword',stats);
+    if(windKite&&events[first]?.crit&&enemy.hp>0)pushWindTarget(run,enemy);
     for(const [index,foe] of sweep.entries()){
       const first=events.length;
       const sweepAttack=attack*(index===0?.85:.70);
@@ -3378,9 +3419,10 @@ function step(run, gear, events) {
   const retreat=threatened ? [[0,-1],[1,0],[-1,0],[0,1]].map(([dx,dy])=>({x:run.x+dx,y:run.y+dy}))
     .find(tile=>run.cells.has(`${tile.x},${tile.y}`)&&run.enemies.every(foe=>distance(tile,foe)>1)
       &&run.enemies.some(foe=>canReachFrom(tile,foe))) : null;
-  if(retreat){
-    Object.assign(run,retreat);
-    run.nextKiteTick=run.tick+3;
+  const destination=windKite&&threatened?(windRetreat(run,range,false)??retreat):retreat;
+  if(destination){
+    Object.assign(run,destination);
+    run.nextKiteTick=run.tick+(windKite?1:3);
     talentMovement(run);
   } else if (run.destination || (!enemy && run.autoWalk !== false)) {
     const next=run.destination ? path(run,run,tile=>distance(tile,run.destination)===0) :
@@ -3445,14 +3487,20 @@ function step(run, gear, events) {
   for (const foe of run.enemies) {
     if (run.tick<(foe.stunnedUntil??0)) continue;
     const ally=(run.summons??[]).find(other=>other.hp>0&&distance(other,foe)===1);
-    if (!ally && distance(run,foe)>1) {
+    if (!ally && distance(run,foe)>1 && run.tick>=(foe.windResumePursuit??0)) {
       const next=approachHero(run,foe,distances??=terrainDistances(run));
       if(next)Object.assign(foe,next);
     }
     if ((!ally&&distance(run,foe)!==1) || run.tick<(foe.nextAttackTick ?? 0)) continue;
     foe.nextAttackTick=run.tick+foe.cadence;
     if(ally){
-      const damage=Math.max(1,Math.round(foe.attack-effectiveArmor(run,armor)*.55));
+      const wolfRank=stats.summonRank===3;
+      const redWolf=wolfRank&&run.greenPortal?.tier==='red';
+      const wolfReduction=wolfRank?.70:1;
+      const redReduction=redWolf?.80:1;
+      const openingReduction=redWolf&&run.index<2&&run.tick<=30?.85:1;
+      const damage=Math.max(1,Math.round((foe.attack-effectiveArmor(run,armor)*.55-(wolfRank?22:0))
+        *wolfReduction*redReduction*openingReduction));
       ally.hp=Math.max(0,ally.hp-damage);
       events.push({x:ally.x,y:ally.y,fromX:foe.x,fromY:foe.y,source:foe,target:ally,style:'enemy',magicImpact:!!foe.magicAttack,text:'−'+damage,color:foe.magicAttack?'#d2b4ff':'#f39185'});
       continue;
@@ -3471,7 +3519,9 @@ function step(run, gear, events) {
     const minimumRatio=run.classId!=='knight' ? 0
       : weapon?.reach ? spearPressureByStage.get(run.stageIndex)??0
       : !weapon?.twoHanded && items[gear.offhand]?.shield && shieldPressureStages.has(run.stageIndex) ? (run.stageIndex===23 ? .15 : run.stageIndex<11 ? .21 : .18) : 0;
-    const minimumPhysical=!foe.magicAttack && run.index>=3 ? foe.attack*minimumRatio : 0;
+    const goldShieldMinimum=run.greenPortal?.tier==='gold'&&run.index===5&&run.classId==='knight'&&!weapon?.twoHanded&&items[gear.offhand]?.shield
+      ? .025 : 0;
+    const minimumPhysical=!foe.magicAttack && run.index>=3 ? foe.attack*Math.max(minimumRatio,goldShieldMinimum) : 0;
     const barrierReduction=holyBarrierRates[stats.barrierRank??0]*(stats.barrierPotency??1);
     const rawDamage=Math.max(foe.attack-defense,minimumPhysical)*(1-reduction)*(1-earthReduction)*(1-closeReduction)*(1-barrierReduction);
     const raw=talentDefense(run,foe,Math.max(1,run.classId==='knight'&&run.talents?.length?rawDamage:Math.round(rawDamage)));
@@ -3663,15 +3713,19 @@ function cast(run, gear, events, id, automatic = false, sacrifice = false) {
     return message;
   }
   const {spell,maxHp}=run.stats??characterStats(gear,{},[],run.classId);
-  if(run.hp>=maxHp || (automatic&&!filters?.hp?.enabled&&run.hp/maxHp>.7))return '';
+  const groupHeal=id==='mend'&&!sacrifice&&run.classId==='mage'&&stacks===3&&run.stats?.summonRank===3;
+  const wolves=groupHeal?run.summons.filter(ally=>ally.hp>0):[];
+  const groupReady=wolves.filter(ally=>ally.hp<ally.maxHp*.60).length>=2;
+  if(!groupReady&&(run.hp>=maxHp||(automatic&&!filters?.hp?.enabled&&run.hp/maxHp>.7)))return '';
   const wasBelowHalf=run.hp<maxHp*.5;
   const heal=ability.type==='elfHeal'?(maxHp*.13+spell*.40):(18+spell*1.5);
   const effect=Math.min(maxHp-run.hp,Math.round(heal*strength*(1+(run.stats?.classTalent?.heal??0))));
   run.hp+=effect;
+  for(const wolf of wolves)wolf.hp=Math.min(wolf.maxHp,wolf.hp+wolf.maxHp*.24);
   events.push({x:run.x,y:run.y,fromX:run.x,fromY:run.y,style:'ward',text:`+${Math.round(effect)}`,color:'#a9d69b'});
   run.mp-=mana;
   talentAfterSpell(run,discount,{healed:effect,wasBelowHalf});
-  run.cooldowns[castId] = ability.delay;
+  run.cooldowns[castId] = groupHeal?ability.delay*.8:ability.delay;
   if(!sacrifice)gainMastery(run,id,Math.round(12+ability.mana+effect*.7));
   if(run.classId==='mage'||run.classId==='elf'||run.form?.name)markCast(firstEvent);
   return `施放${ability.name}。`;
@@ -3946,8 +4000,8 @@ const greenPortalFrames=['iVBORw0KGgoAAAANSUhEUgAAAGAAAACoCAYAAAAfI+vhAAApGklEQV
 const greenPortalLifetime=10*60*1000;
 const portalTiers={
   green:{name:'綠色次元門',badge:'綠門',hp:1.6,attack:1,armor:1,loot:2,filter:'grayscale(1) sepia(1) saturate(4) hue-rotate(85deg)',glow:'#3dffaa'},
-  gold:{name:'金色次元門',badge:'金門',hp:3,attack:3,armor:3,loot:3,filter:'grayscale(1) sepia(1) saturate(7)',glow:'#ffd76e'},
-  red:{name:'紅色次元門',badge:'紅門',hp:5,attack:5,armor:5,loot:5,filter:'grayscale(1) sepia(1) saturate(9) hue-rotate(315deg)',glow:'#ff6260'},
+  gold:{name:'金色次元門',badge:'金門',hp:2,attack:2,armor:3,loot:3,filter:'grayscale(1) sepia(1) saturate(7)',glow:'#ffd76e'},
+  red:{name:'紅色次元門',badge:'紅門',hp:4,attack:2.25,armor:4,loot:5,filter:'grayscale(1) sepia(1) saturate(9) hue-rotate(315deg)',glow:'#ff6260'},
 };
 const portalTier=portal=>portalTiers[portal?.tier]??portalTiers.green;
 function restoreGreenPortal(record){
@@ -6077,7 +6131,8 @@ function visibleSkillDetail(id,ability,stacks,stats){
         return '每秒累積回復 '+number(stats.maxHp*rate)+' 點生命（最大生命的 '+percent(rate)+'）'+rangedNote;
       }
       const heal=id==='elfWater'?stats.maxHp*.13+stats.spell*.40:18+stats.spell*1.5;
-      return '回復最多 '+Math.round(heal*strength*healTalent)+' 點生命。'+(id==='elfWater'&&!stats.earth?' 使用弓弩時，攻擊力降低 4%。':'');
+      const group=ability.name==='體力回復術'?' 同時治療仍存活的召喚物，冷卻縮短 20%。':'';
+      return '回復最多 '+Math.round(heal*strength*healTalent)+' 點生命。'+group+(id==='elfWater'&&!stats.earth?' 使用弓弩時，攻擊力降低 4%。':'');
     }
     case 'tripleShot':
       return ability.detail;
@@ -6104,7 +6159,7 @@ function visibleSkillDetail(id,ability,stacks,stats){
     case 'elfWind': {
       const ranged=[0,.04,.07,.18][stacks]*potency;
       const near=[0,.02,.035,.05][stacks]*potency;
-      return '弓弩距離 3 格以上傷害 +'+percent(ranged)+'，近距離 +'+percent(near)+'。弓弩自動走位額外步進速度 +'+percent([0,.10,.20,.35][stacks])+'。3 格以上弓弩擊殺回復 '+percent([0,.004,.008,.012][stacks])+' 最大生命。';
+      return '弓弩距離 3 格以上傷害 +'+percent(ranged)+'，近距離 +'+percent(near)+'。弓弩自動走位額外步進速度 +'+percent([0,.10,.20,.35][stacks])+'。3 格以上弓弩擊殺回復 '+percent([0,.004,.008,.012][stacks])+' 最大生命。'+(stacks===3?' 可在保有射線時多退一格，普攻爆擊可擊退目標並延後追擊。':'');
     }
     case 'elfFire': {
       const melee=[0,.15,.30,.55][stacks]*potency;
@@ -6218,7 +6273,7 @@ function renderSpells() {
     const maxed=progress.level>=maxMasteryLevel;
     const training=Math.round(masteryMultiplier(save.mastery,id)*100);
     row.append(skillHeading(id,ability.name,'熟練 '+progress.level,stacks),
-      element('p',visibleSkillDetail(id,ability,stacks,stats)+' 耗魔 '+knightHealingMana(save.classId,id,discountedMana(ability,items[save.gear.weapon]))+'，基礎冷卻 '+ability.delay+' 回合。'),
+      element('p',visibleSkillDetail(id,ability,stacks,stats)+' 耗魔 '+knightHealingMana(save.classId,id,discountedMana(ability,items[save.gear.weapon]))+'，冷卻 '+(ability.name==='體力回復術'?ability.delay*.8:ability.delay)+' 回合。'),
       element('small',`目前技能強度 ${Number((equippedSkillPotency(id,save.gear,save.mastery)*100).toFixed(1))}% · 熟練倍率 ${training}%`),
       element('p',maxed?'熟練度已滿':'熟練度 '+progress.xp+' / '+masteryGoal(progress.level)));
     const actions=element('div',null,'actions');
