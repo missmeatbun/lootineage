@@ -7665,11 +7665,11 @@ function renderHuntingPetLoot(interactive,showLocked=false){
   grid.style.setProperty('--pet-rows',display.rows);
   grid.style.setProperty('--pet-columns',display.columns);
   grid.dataset.petBag='true';
-  if(interactive&&['pending','pet'].includes(selected?.source))grid.classList.add('is-selecting');
+  if(interactive&&selected)grid.classList.add('is-selecting');
   for(let index=0;index<display.columns*display.rows;index++){
     const x=index%display.columns,y=Math.floor(index/display.columns);
     const unlocked=x<columns&&y<rows;
-    const selectable=unlocked&&interactive&&['pending','pet'].includes(selected?.source);
+    const selectable=unlocked&&interactive&&Boolean(selected);
     const cell=selectable?button('','place-pet-loot:'+x+':'+y):element('div');
     cell.classList.add('bag-cell');
     if(unlocked)cell.dataset.bagCell=x+':'+y;
@@ -8117,14 +8117,21 @@ function markEvents(start) {
 function getBagItem(selection) {
   return (selection.source==='carried'?run.bag:selection.source==='pet'?run.huntingPetBag:run.pending)?.[selection.index]?.id;
 }
+function petLootAnchor(id,rotated,x,y,columns,rows){
+  const [width,height]=footprint(id,rotated);
+  // Keep the drop within the unlocked edge, while retaining its orientation.
+  return {x:Math.max(0,Math.min(x,columns-width)),y:Math.max(0,Math.min(y,rows-height))};
+}
 function placePetLoot(selection,x,y){
-  if(!run.huntingPet||!['pending','pet'].includes(selection.source))return false;
+  if(!run.huntingPet||!['pending','carried','pet'].includes(selection.source))return false;
   const id=getBagItem(selection);
   const fromPet=selection.source==='pet';
   const {columns,rows}=huntingPetBagSize(run.huntingPet);
-  if(!id||!fits(run.huntingPetBag,id,x,y,selection.rotated,fromPet?selection.index:-1,columns,rows))return false;
-  const source=fromPet?run.huntingPetBag:run.pending;
-  const entry={...source[selection.index],x,y,rotated:selection.rotated};
+  if(!id)return false;
+  const position=petLootAnchor(id,selection.rotated,x,y,columns,rows);
+  if(!fits(run.huntingPetBag,id,position.x,position.y,selection.rotated,fromPet?selection.index:-1,columns,rows))return false;
+  const source=fromPet?run.huntingPetBag:selection.source==='carried'?run.bag:run.pending;
+  const entry={...source[selection.index],...position,rotated:selection.rotated};
   if(fromPet)source[selection.index]=entry;
   else{
     source.splice(selection.index,1);
@@ -8163,13 +8170,15 @@ function showFootprint(grid, selection, x, y) {
   const outline = grid.querySelector('.bag-outline');
   const id = getBagItem(selection);
   const [width,height] = footprint(id,selection.rotated);
-  const left = Math.max(0,x), top = Math.max(0,y);
   const petGrid=grid.dataset.petBag==='true';
   const {columns,rows}=petGrid?huntingPetBagSize(run.huntingPet):{columns:run.bagWidth,rows:rules.bagHeight};
+  if(petGrid)({x,y}=petLootAnchor(id,selection.rotated,x,y,columns,rows));
+  const left = Math.max(0,x), top = Math.max(0,y);
   const right=Math.min(columns,x+width),bottom=Math.min(rows,y+height);
-  const valid=(selection.source==='pending'||selection.source===(petGrid?'pet':'carried'))
+  const destination=petGrid?'pet':'carried';
+  const valid=(petGrid||selection.source!=='pet')
     &&fits(petGrid?run.huntingPetBag:run.bag,id,x,y,selection.rotated,
-      selection.source==='pending'?-1:selection.index,columns,rows);
+      selection.source===destination?selection.index:-1,columns,rows);
   outline.hidden = right <= left || bottom <= top;
   outline.classList.remove('shaped-armor','shape-turn-1','shape-turn-2','shape-turn-3');
   if (!outline.hidden) {
