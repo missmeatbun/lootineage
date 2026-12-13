@@ -4692,7 +4692,49 @@ function load(record, fallback = structuredClone(initial)) {
   } catch {}
   return fallback;
 }
-const existingCharacter = load(undefined, null);
+const recoverySaveKey=key+'-previous';
+function readStoredSave(saveKey){
+  try{return {text:localStorage.getItem(saveKey),available:true};}
+  catch{return {text:null,available:false};}
+}
+function decodeStoredProgress(text){
+  if(text===null)return null;
+  try{return load(JSON.parse(text)??{},null);}catch{return null;}
+}
+const primarySave=readStoredSave(key);
+let persistedText=primarySave.text;
+const decodedPrimary=decodeStoredProgress(persistedText);
+let persistedReadable=Boolean(decodedPrimary);
+const previousSave=()=>decodeStoredProgress(readStoredSave(recoverySaveKey).text);
+const existingCharacter=decodedPrimary??(primarySave.available&&persistedText===null?previousSave():null);
+let didWarnSaveConflict=false;
+function writeProgress(record,{replace=false}={}){
+  const current=readStoredSave(key);
+  if(!current.available)return false;
+  if(!replace&&(current.text!==persistedText||(current.text!==null&&!persistedReadable))){
+    if(!didWarnSaveConflict){
+      didWarnSaveConflict=true;
+      window.alert('這個分頁已無法安全儲存。請回到原本的遊戲分頁，或重新開啟遊戲讀取最新存檔。');
+    }
+    return false;
+  }
+  const text=JSON.stringify(record);
+  if(text===current.text)return true;
+  const backup=current.text===persistedText&&persistedReadable?current.text
+    : current.text===null&&!previousSave()?text:null;
+  try{
+    if(replace&&current.text!==null&&current.text===persistedText&&!persistedReadable){
+      localStorage.setItem(key+'-unreadable',current.text);
+    }
+    localStorage.setItem(key,text);
+  }catch{return false;}
+  persistedText=text;
+  persistedReadable=true;
+  if(backup!==null){
+    try{localStorage.setItem(recoverySaveKey,backup);}catch{}
+  }
+  return true;
+}
 const save = existingCharacter ?? structuredClone(initial);
 save.autoCastRules??={};
 save.expeditionPotionChoices??=normalizePotionChoices();
@@ -4715,7 +4757,7 @@ function restartCharacter(restore) {
     characterRestarts:{...backups,[classId]:previous},
   };
   try {
-    localStorage.setItem(key,JSON.stringify(next));
+    if(!writeProgress(next))throw new Error();
   } catch {
     log('瀏覽器無法儲存角色備份。');
     render();
@@ -4869,8 +4911,9 @@ const warehouseCount = () => save.bag.filter(id=>items[id].slot!=='scroll').leng
 const warehouseSpace = () => Math.max(0,warehouseCapacity()-warehouseCount());
 const warehouseUpgradeCost = () => rules.warehouseUpgradeBaseCost * (save.warehouseLevel+1);
 function persist() {
-  try { localStorage.setItem(key, JSON.stringify(save)); }
-  catch { document.querySelector('footer span').textContent = '這個瀏覽器無法儲存進度'; }
+  if(writeProgress(save))return true;
+  document.querySelector('footer span').textContent = '這個分頁無法安全儲存進度';
+  return false;
 }
 const saveFileFormat = 'lootineage-save';
 const maxSaveFileBytes = 5 * 1024 * 1024;
@@ -4930,7 +4973,7 @@ function saveTransferControls(allowExport) {
       return;
     }
     try {
-      localStorage.setItem(key, JSON.stringify(imported));
+      if(!writeProgress(imported,{replace:true}))throw new Error();
     } catch {
       status.textContent = '瀏覽器無法寫入存檔，請確認有足夠的儲存空間。';
       return;
@@ -5212,12 +5255,12 @@ function showCharacterCreation() {
   });
   choices.append(...options);
   confirm.addEventListener('click',()=>{
-    if(!selectedClass)return;
+    if(!selectedClass||!primarySave.available||(persistedText!==null&&!persistedReadable))return;
     const role=characterClasses[selectedClass];
     restoreKnightItem(role.starter);
     save.classId=selectedClass;
     save.gear=startingGear(role);
-    persist();
+    if(!persist())return;
     log(`${role.name}抵達說話之島。`);
     music.pause();
     dialog.close();
@@ -5226,6 +5269,22 @@ function showCharacterCreation() {
     render();
   });
   info.append(choices,name,description,equipment,details,confirm,saveTransferControls(false));
+  if(!primarySave.available||(persistedText!==null&&!persistedReadable)){
+    confirm.hidden=true;
+    const warning=element('p',!primarySave.available
+      ? '目前無法讀取瀏覽器儲存，請回到原本遊玩的瀏覽器或分頁。'
+      : '偵測到存檔，但目前無法讀取。原資料仍保留，可以匯入先前的備份。');
+    warning.setAttribute('role','alert');
+    info.append(warning);
+    const recover=previousSave();
+    if(recover){
+      const button=element('button','使用上次自動備份','ivory-action');
+      button.onclick=()=>{
+        if(window.confirm('要使用上次可讀取的自動備份嗎？')&&writeProgress(recover,{replace:true}))location.reload();
+      };
+      info.append(button);
+    }
+  }
   layout.append(stage,info);
   dialog.addEventListener('close',()=>music.pause());
   dialog.append(header,layout,music);
