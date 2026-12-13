@@ -355,6 +355,37 @@ body[data-phase="combat"] .adventurer-nav{order:4}
 .enhancement-charging .enhancement-art::before{animation:enhance-charge 1.25s ease-in forwards}
 .enhancement-charging .enhancement-art::after{animation:enhance-orbit 1.25s linear forwards}
 .enhancement-success{--enhance-light:#fff086}
+.enhancement-promotion{border-color:var(--enhance-light)}
+.enhancement-promotion[data-quality="forged"]{--enhance-light:#75baff}
+.enhancement-promotion[data-quality="rare"]{--enhance-light:#ce91ff}
+.enhancement-promotion[data-quality="epic"]{--enhance-light:#ffdb70}
+.enhancement-promotion[data-quality="relic"]{--enhance-light:#ff7878}
+.enhancement-promotion[data-from-quality="common"]{--promotion-from:#e3e0d7}
+.enhancement-promotion[data-from-quality="forged"]{--promotion-from:#75baff}
+.enhancement-promotion[data-from-quality="rare"]{--promotion-from:#ce91ff}
+.enhancement-promotion[data-from-quality="epic"]{--promotion-from:#ffdb70}
+.enhancement-promotion[data-from-quality="relic"]{--promotion-from:#ff7878}
+.enhancement-promotion .enhancement-art{isolation:isolate}
+.enhancement-promotion .enhancement-art::before,.enhancement-promotion .enhancement-art::after{
+  inset:0;border:1px solid currentColor;box-shadow:0 0 24px currentColor,inset 0 0 13px currentColor;
+  background:radial-gradient(ellipse closest-side,currentColor,transparent);opacity:0
+}
+.enhancement-promotion .enhancement-art::before{color:var(--promotion-from);animation:enhance-old-color 1.8s steps(1,end) both}
+.enhancement-promotion .enhancement-art::after{color:var(--enhance-light);animation:enhance-new-color 1.8s steps(1,end) both}
+.enhancement-promotion .enhancement-icon img{animation:enhance-icon-color 1.8s steps(1,end) both}
+.enhancement-promotion .enhancement-caption{animation:enhance-reveal-caption 1.8s steps(1,end) both}
+.enhancement-promotion .enhancement-quality-line{color:var(--enhance-light)}
+@keyframes enhance-old-color{0%,37%,65%,83%{opacity:.68}20%,52%,75%,90%,100%{opacity:0}}
+@keyframes enhance-new-color{0%,37%,65%,83%{opacity:0}20%,52%,75%,90%{opacity:.68}100%{opacity:.38}}
+@keyframes enhance-icon-color{
+  0%,37%,65%,83%{filter:drop-shadow(0 0 9px var(--promotion-from))}
+  20%,52%,75%,90%,100%{filter:drop-shadow(0 0 9px var(--enhance-light))}
+}
+@keyframes enhance-reveal-caption{0%,90%{opacity:0}100%{opacity:1}}
+@media(prefers-reduced-motion:reduce){
+  .enhancement-promotion .enhancement-art::after{opacity:.38}
+  .enhancement-promotion .enhancement-icon img,.enhancement-promotion .enhancement-caption{animation:none}
+}
 .enhancement-lower{--enhance-light:#f2aa72}
 .enhancement-broken{--enhance-light:#ff7d7d}
 .enhancement-success .enhancement-art::before,.enhancement-broken .enhancement-art::before{animation:enhance-burst .65s ease-out}
@@ -1239,6 +1270,24 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 }
 </style>
 <style>
+#enhancement-dialog{
+  background:#3b3b46 var(--lineage-pc-stone) repeat;
+  border:4px solid #756044;border-image:var(--lineage-pc-hotframe) 5 round;
+  border-radius:0;box-shadow:0 12px 36px #100b13a8;
+}
+#enhancement-dialog > .dialog-heading{
+  background:#3b3b46 var(--lineage-pc-stone) repeat;
+  border-bottom:3px solid #756044;border-image:var(--lineage-pc-hotframe) 5 round;
+}
+#enhancement-options > .item,#enhancement-options > p,#enhancement-options .camp-option{
+  min-width:0;padding:8px;background:#282a33e8;border:1px solid #867357;
+}
+#enhancement-options > p{margin:0}
+#enhancement-options > .actions{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,176px),1fr));gap:8px;
+}
+#enhancement-options .camp-option{width:auto;margin:0}
+#enhancement-options .camp-option button{width:100%;white-space:normal}
 .carried-detail-dialog{
   width:min(440px,calc(100% - 24px));max-height:80dvh;overflow:auto;
   background:#3b3b46 var(--lineage-pc-stone) repeat;
@@ -2009,7 +2058,11 @@ const knightSpellTiers={
 };
 
 const skillCommissionTarget=3;
-const skillCommissionSpells=Object.keys(knightSpellTiers).filter(id=>Object.hasOwn(abilities,id));
+const skillCommissionSpells=Object.keys(knightSpellTiers).filter(id=>Object.hasOwn(abilities,id)||Object.hasOwn(knightPassives,id));
+const commissionSkill=id=>abilities[id]??knightPassives[id];
+function commissionSkillAllowed(id,classId){
+  return skillCommissionSpells.includes(id)&&(Object.hasOwn(knightPassives,id)?classId==='knight':spellClassAllowed(abilities[id],classId));
+}
 
 const skillSlots=new Set(['weapon','helmet','armor','gloves','belt','boots','cloak','shirt','offhand']);
 const shieldSkills=new Set(['reinforcedArmor','shieldDefense','protection','daylight']);
@@ -2018,8 +2071,13 @@ function canReceiveNewSkill(item,id){
   return !item.shield||shieldSkills.has(id);
 }
 const mageCommissionBases=['hood','robe','mail','boots','gloves','belt','cloak','shirt'];
-function skillCommissionReward(spell,baseId='hood') {
-  if (!skillCommissionSpells.includes(spell)||!mageCommissionBases.includes(baseId)||!canReceiveNewSkill(items[baseId],spell)) return null;
+function commissionRewardBases(spell,classId){
+  const candidates=Object.hasOwn(knightPassives,spell)?[...mageCommissionBases,'dagger','greatsword','shield']:mageCommissionBases;
+  return candidates.filter(id=>canEquipItem(items[id],classId)&&canReceiveNewSkill(items[id],spell)&&spellEligible(id,items[id],spell));
+}
+function skillCommissionReward(spell,baseId='hood',classId=Object.hasOwn(knightPassives,spell)?'knight':undefined) {
+  if(!skillCommissionSpells.includes(spell))return null;
+  if(classId?!commissionSkillAllowed(spell,classId)||!commissionRewardBases(spell,classId).includes(baseId):!mageCommissionBases.includes(baseId)||!canReceiveNewSkill(items[baseId],spell))return null;
   const tier=Object.keys(affixCounts)[knightSpellTiers[spell]];
   const base=tier==='common' ? baseId : baseId+':'+tier+':sturdy';
   const id=`${base}~${spell}`;
@@ -2158,6 +2216,10 @@ function originalEnhancementKeys(id) {
   if(Object.hasOwn(affixes,third))return [affixes[third].stat];
   return (fourth??'').split(',').filter(Boolean).map(roll=>roll.split('.')[0]);
 }
+function relativeEnhancementRank(item,peak){
+  const baseRank=rarities[item.quality??'common'].bonus;
+  return Math.min(4,baseRank+Math.max(0,peak-enhancementSafety(item)-1));
+}
 function restoreEnhancedItem(id) {
   const [source,levelText,peakText,extra,savedRank,...left]=id.split('!');
   if(left.length||!/^(0|[1-9]|1[01])$/.test(levelText)||!/^[1-9]$|^1[01]$/.test(peakText)||extra===undefined||
@@ -2169,10 +2231,13 @@ function restoreEnhancedItem(id) {
   const startingRank=rarities[item.quality??'common'].bonus;
   const currentRank=Math.max(startingRank,Math.min(4,peak-enhancementSafety(item)-1));
   const legacyRank=item.safeEnhancement===6?Math.max(startingRank,Math.min(4,peak-5)):currentRank;
-  // Older IDs used the +4 track. Explicit ranks keep their earned affixes on later upgrades.
-  if(savedRank!==undefined&&(item.safeEnhancement!==6||!/^r[0-4]$/.test(savedRank)))return false;
-  const rank=savedRank===undefined?legacyRank:Number(savedRank.slice(1));
-  if(rank<currentRank||rank>legacyRank)return false;
+  const relative=savedRank?.match(/^v2r([0-4])b([0-4])$/);
+  if(!relative&&savedRank!==undefined&&(item.safeEnhancement!==6||!/^r[0-4]$/.test(savedRank)))return false;
+  const rank=relative?Number(relative[1]):savedRank===undefined?legacyRank:Number(savedRank.slice(1));
+  const preservedRank=relative?Number(relative[2]):rank;
+  if(relative){
+    if(preservedRank<startingRank||preservedRank>legacyRank||rank<preservedRank||rank>Math.max(relativeEnhancementRank(item,peak),preservedRank))return false;
+  }else if(rank<currentRank||rank>legacyRank)return false;
   const existing=originalEnhancementKeys(source);
   const additions=extra?extra.split(','):[];
   if(additions.length!==(rank>startingRank?Math.max(0,rank-existing.length):0))return false;
@@ -2184,14 +2249,15 @@ function restoreEnhancedItem(id) {
   if(rank>startingRank){
     upgraded.value=Math.round(item.value*rarities[upgraded.quality].price/rarities[item.quality??'common'].price)+level*2;
     upgraded.affixLines=[];
-    for(const key of [...existing,...additions]){
+    for(const [index,key] of [...existing,...additions].entries()){
       const def=weaponAffixes[key]??{label:'法術',range:[1,2]};
       const previous=(item[key]??0)-(base[key]??0);
       const scalar=(def.percent||key==='crit'||key==='critDamage') ? .01 : 1;
       const initial=def.convert?def.convert(def.range[0],base.gearTier??1):def.range[0];
-      const increase=key==='magicArmor'||item.staff&&['attack','str','critDamage'].includes(key)?0:rank-startingRank;
+      const keepLegacyRoll=!relative||preservedRank>startingRank&&index<preservedRank;
+      const increase=key==='magicArmor'||item.staff&&['attack','str','critDamage'].includes(key)?0:preservedRank-startingRank;
       const value=previous>0?(Math.round(previous/scalar)+increase)*scalar
-        :(initial+rank-1)*scalar;
+        :(initial+(keepLegacyRoll?preservedRank-1:index))*scalar;
       upgraded[key]=(base[key]??0)+value;
       upgraded.affixLines.push(def.label+' +'+Math.round(value/scalar)+(scalar===.01?'%':''));
     }
@@ -2227,11 +2293,12 @@ function enhanceEquipment(id,scrollId,rng=Math.random) {
   if(change===undefined)return undefined;
   if(change===null)return null;
   if(change===0)return id;
-  const [source,,oldPeak,extra]=id.split('!');
+  const [source,,oldPeak,extra,savedRank]=id.split('!');
   const level=(item.enhancement??0)+change, peak=Math.max(level,Number(oldPeak??0));
-  const original=items[source], safety=enhancementSafety(original), rank=rarities[original.quality??'common'].bonus;
+  const original=items[source], rank=rarities[original.quality??'common'].bonus;
   const earnedRank=rarities[item.quality??'common'].bonus;
-  const target=Math.max(rank,earnedRank,Math.min(4,peak-safety-1));
+  const target=peak>Number(oldPeak??0)?Math.max(earnedRank,relativeEnhancementRank(original,peak)):earnedRank;
+  const preservedRank=savedRank?.startsWith('v2')?Number(savedRank.at(-1)):earnedRank;
   const originalKeys=originalEnhancementKeys(source);
   const additions=extra?extra.split(','):[];
   const pool=enhancementKeys(source.split(/[:~]/,1)[0]).filter(key=>!originalKeys.includes(key)&&!additions.includes(key));
@@ -2239,7 +2306,7 @@ function enhanceEquipment(id,scrollId,rng=Math.random) {
     additions.push(pool.splice(Math.floor(rng()*pool.length),1)[0]);
   }
   const parts=[source,level,peak,additions.join(',')];
-  if(original.safeEnhancement===6)parts.push('r'+target);
+  parts.push('v2r'+target+'b'+preservedRank);
   const result=parts.join('!');
   return restoreKnightItem(result)?result:undefined;
 }
@@ -4493,6 +4560,40 @@ function volumeValue(value,fallback){
   return Number.isFinite(value)?Math.min(1,Math.max(0,value)):fallback;
 }
 function whole(value) { return Number.isSafeInteger(value) && value >= 0 ? value : 0; }
+function migrateLegacyEnhancement(id,position){
+  if(typeof id!=='string'||!id.includes('!'))return id;
+  const [enhanced,skill]=id.split('@');
+  const [source,level,peak,extra,rankTag]=enhanced.split('!');
+  if(rankTag?.startsWith('v2')||!restoreKnightItem(id))return id;
+  const item=items[id],base=items[source];
+  const currentRank=rarities[item.quality??'common'].bonus;
+  const target=relativeEnhancementRank(base,Number(level));
+  if(target<=currentRank)return id;
+  const originalKeys=originalEnhancementKeys(source);
+  const additions=extra?extra.split(','):[];
+  const pool=enhancementKeys(source.split(/[:~]/,1)[0])
+    .filter(key=>!originalKeys.includes(key)&&!additions.includes(key));
+  const missing=target-originalKeys.length-additions.length;
+  if(pool.length<missing)return id;
+  // Seed by the save location so a fresh load repeats the same migration rolls.
+  let seed=2166136261;
+  for(const char of id+'|'+position)seed=Math.imul(seed^char.charCodeAt(0),16777619);
+  const roll=random(seed>>>0);
+  while(originalKeys.length+additions.length<target){
+    additions.push(pool.splice(Math.floor(roll()*pool.length),1)[0]);
+  }
+  const migrated=[source,level,peak,additions.join(','),'v2r'+target+'b'+currentRank].join('!')
+    +(skill===undefined?'':'@'+skill);
+  return restoreKnightItem(migrated)?migrated:id;
+}
+function migrateEnhancementGear(gear,namespace){
+  return Object.fromEntries(Object.entries(gear??{}).map(([slot,id])=>
+    [slot,migrateLegacyEnhancement(id,namespace+':'+slot)]));
+}
+function migrateEnhancementCharacters(characters){
+  return Object.fromEntries(Object.entries(characters??{}).map(([id,state])=>
+    [id,{...state,...(state?.gear?{gear:migrateEnhancementGear(state.gear,id)}:{})}]));
+}
 function load(record, fallback = structuredClone(initial)) {
   try {
     record ??= JSON.parse(localStorage.getItem(key));
@@ -4505,7 +4606,7 @@ function load(record, fallback = structuredClone(initial)) {
         const itemSlot=items[record.gear?.[slot]]?.slot;
         return itemSlot===slot||(slot==='offhand'&&itemSlot==='weapon')||(slot==='ring2'&&itemSlot==='ring');
       }).map(slot=>[slot,record.gear[slot]]));
-      const bag=record.bag.filter(restoreKnightItem);
+      const bag=record.bag.filter(restoreKnightItem).map((id,index)=>migrateLegacyEnhancement(id,"bag:"+index));
       if(items[record.gear.armor].slot==='cloak'){
         if(gear.cloak)bag.push(record.gear.armor);
         else gear.cloak=record.gear.armor;
@@ -4517,6 +4618,7 @@ function load(record, fallback = structuredClone(initial)) {
       }
       gear.weapon??=role.starter;
       gear.armor??=role.starterArmor??'mail';
+      Object.assign(gear,migrateEnhancementGear(gear,classId));
       restoreKnightItem(gear.weapon);
       if (!validOffhand(gear,classId)) {
         bag.push(gear.offhand);
@@ -4526,8 +4628,8 @@ function load(record, fallback = structuredClone(initial)) {
         ...initial,
         ...record,
         classId,
-        characters:Object.fromEntries(Object.entries(record.characters??{}).filter(([id,value])=>
-          Object.hasOwn(characterClasses,id)&&value&&typeof value==='object').map(([id,{sacrifices,...character}])=>[id,character])),
+        characters:migrateEnhancementCharacters(Object.fromEntries(Object.entries(record.characters??{}).filter(([id,value])=>
+          Object.hasOwn(characterClasses,id)&&value&&typeof value==='object').map(([id,{sacrifices,...character}])=>[id,character]))),
         gear,
         spellPity:whole(record.spellPity),
         spellPityHits:whole(record.spellPityHits),
@@ -4550,7 +4652,7 @@ function load(record, fallback = structuredClone(initial)) {
         autoSpells: [...new Set((Array.isArray(record.autoSpells) ? record.autoSpells : []).filter(id=>Object.hasOwn(abilities,id)))],
         contract:null,
         skillCommissionCooldown:Math.min(skillCommissionReentryRuns,whole(record.skillCommissionCooldown)),
-        skillCommission: skillCommissionSpells.includes(record.skillCommission?.spell)
+        skillCommission: commissionSkillAllowed(record.skillCommission?.spell,classId)
           ? {spell:record.skillCommission.spell, clears:Math.min(skillCommissionTarget,whole(record.skillCommission.clears))}
           : null,
         lightArrowTransferred:record.lightArrowTransferred===true,
@@ -5425,13 +5527,13 @@ function renderSkillCommission(board) {
   row.append(element('strong','指定技能委託'),
     element('p',`打通獵場全部樓層並安全撤離 ${skillCommissionTarget} 趟，可領一件附指定技能的裝備。`));
   if (task) {
-    row.append(element('p',`${abilities[task.spell].name} · ${task.clears} / ${skillCommissionTarget} 趟`));
+    row.append(element('p',`${commissionSkill(task.spell).name} · ${task.clears} / ${skillCommissionTarget} 趟`));
     if (task.clears===skillCommissionTarget) {
-      if(['mage','elf'].includes(save.classId)){
+      if(save.classId!=='knight'||Object.hasOwn(knightPassives,task.spell)){
         const pick=element('select');
         pick.id='mage-commission-slot';
         pick.setAttribute('aria-label','獎勵裝備部位');
-        for(const base of mageCommissionBases.filter(id=>canEquipItem(items[id],save.classId))){
+        for(const base of commissionRewardBases(task.spell,save.classId)){
           const option=element('option',items[base].name);
           option.value=base;
           pick.append(option);
@@ -5456,8 +5558,8 @@ function renderSkillCommission(board) {
     const select=element('select');
     select.id='skill-commission-spell';
     for (const id of skillCommissionSpells) {
-      if(!spellClassAllowed(abilities[id],save.classId))continue;
-      const option=element('option',abilities[id].name);
+      if(!commissionSkillAllowed(id,save.classId))continue;
+      const option=element('option',commissionSkill(id).name);
       option.value=id;
       select.append(option);
     }
@@ -6076,13 +6178,18 @@ function enhancementTarget(){
   const {kind,key}=enhancementSelection;
   return kind==='gear'?save.gear[key]:save.bag[key];
 }
-function enhancementStage(item,state,message){
+function enhancementStage(item,state,message,previousQuality){
   const stage=element('div',null,`enhancement-stage enhancement-${state}`);
   const art=element('div',null,'enhancement-art');
   art.append(gearIcon(item,'enhancement-icon'));
   const caption=element('div',null,'enhancement-caption');
   caption.setAttribute('role','status');
   caption.append(element('strong',message),element('small',item.name));
+  if(state==='promotion'){
+    stage.dataset.quality=item.quality;
+    stage.dataset.fromQuality=previousQuality;
+    caption.append(element('small',rarities[previousQuality].name+' → '+rarities[item.quality].name,'enhancement-quality-line'));
+  }
   stage.append(art,caption);
   return stage;
 }
@@ -6091,7 +6198,7 @@ function renderEnhancement(result){
   const id=enhancementTarget(), item=items[id];
   if(!item&&!result){dialog.close();return;}
   const body=byId('enhancement-options');
-  body.replaceChildren(enhancementStage(result?.item??item,result?.state??'ready',result?.message??'選擇強化卷軸'));
+  body.replaceChildren(enhancementStage(result?.item??item,result?.state??'ready',result?.message??'選擇強化卷軸',result?.previousQuality));
   if(!item)return;
   const safety=enhancementSafety(item);
   body.append(itemRow(id),element('p','安定 +'+safety+' · 最高 +11'));
@@ -6174,8 +6281,10 @@ function useEnhancement(variant){
   if(!upgraded)enhancementSelection=null;
   const resultItem=items[upgraded]??item;
   const difference=(resultItem.enhancement??0)-(item.enhancement??0);
-  const state=!upgraded?'broken':difference>0?'success':difference<0?'lower':'steady';
-  const label={broken:'裝備損毀',success:'強化成功',lower:'強化降階',steady:'強化值維持'}[state];
+  const previousQuality=item.quality??'common';
+  const promoted=difference>0&&rarities[resultItem.quality??'common'].bonus>rarities[previousQuality].bonus;
+  const state=!upgraded?'broken':promoted?'promotion':difference>0?'success':difference<0?'lower':'steady';
+  const label={broken:'裝備損毀',success:'強化成功',promotion:'稀有度提升',lower:'強化降階',steady:'強化值維持'}[state];
   const message=!upgraded?'強化失敗，'+item.name+'已損毀。':upgraded===id?'卷軸已使用，強化值維持。':'強化結果：'+resultItem.name+'。';
   persist();
   for(const control of dialog.querySelectorAll('button'))control.disabled=true;
@@ -6186,9 +6295,9 @@ function useEnhancement(variant){
     enhancementBusy=false;
     dialog.querySelector('[data-action="close-dialog"]').disabled=false;
     log(message);
-    if(state==='success')play(true);
+    if(state==='success'||state==='promotion')play(true);
     render();
-    renderEnhancement({item:resultItem,state,message:label});
+    renderEnhancement({item:resultItem,state,message:label,previousQuality});
   },reduced?360:1250);
 }
 
@@ -6863,7 +6972,7 @@ function render() {
     }
     if (save.skillCommission) {
       const {spell,clears}=save.skillCommission;
-      detail += ` 技能委託：${abilities[spell].name}（${clears}/${skillCommissionTarget} 趟）。`;
+      detail += ` 技能委託：${commissionSkill(spell).name}（${clears}/${skillCommissionTarget} 趟）。`;
     }
   } else if (phase === 'combat') {
     detail = '';
@@ -7339,7 +7448,7 @@ document.addEventListener('click', event => {
       claimBoardTask(index);
     } else if (action === 'accept-skill-commission' && !save.skillCommission && !save.skillCommissionCooldown) {
       const spell=byId('skill-commission-spell')?.value;
-      if (!skillCommissionSpells.includes(spell) || !spellClassAllowed(abilities[spell],save.classId)) return;
+      if (!commissionSkillAllowed(spell,save.classId)) return;
       save.skillCommission={spell,clears:0};
       persist();
       render();
@@ -7350,10 +7459,10 @@ document.addEventListener('click', event => {
     } else if (action === 'claim-skill-commission' && save.skillCommission?.clears===skillCommissionTarget) {
       if (!warehouseSpace()) return;
       const base=byId('mage-commission-slot')?.value;
-      const id=skillCommissionReward(save.skillCommission.spell,mageCommissionBases.includes(base)?base:undefined);
+      const id=skillCommissionReward(save.skillCommission.spell,base||undefined,save.classId);
       if (!id) return;
       save.bag.push(id);
-      log(`委託獎勵已入庫：${items[id].name} · ${abilities[items[id].ability].name}。`);
+      log(`委託獎勵已入庫：${items[id].name} · ${commissionSkill(items[id].ability??items[id].passive).name}。`);
       save.skillCommission=null;
       save.skillCommissionCooldown=skillCommissionReentryRuns;
       persist();
