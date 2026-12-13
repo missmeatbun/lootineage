@@ -777,7 +777,7 @@ body .expedition>.section-head,body .expedition>.meters,body .expedition>.floor-
  background:#3b3b46 var(--lineage-pc-stone) repeat;
  border:4px solid #756044;border-image:var(--lineage-pc-hotframe) 5 round;
 }
-.expedition-loot-layout>h3{grid-column:1/-1;grid-row:1;margin:0;font-size:14px}.expedition-loot-layout>.bag-layout{grid-area:2/1}.expedition-loot-layout>.loot-tray{grid-area:2/2}
+.expedition-loot-layout>h3{grid-column:1/-1;grid-row:1;margin:0;font-size:14px}.expedition-loot-layout>.bag-layout{grid-area:2/1}.expedition-loot-layout>.loot-tray,.expedition-loot-stack>.loot-tray{grid-area:2/2}
 .expedition-loot-layout>.bag-layout{
  min-width:0;min-height:0;align-self:start;margin:0;padding:6px;
  background:#3b3b46 var(--lineage-pc-stone) repeat;
@@ -795,7 +795,7 @@ body .expedition>.section-head,body .expedition>.meters,body .expedition>.floor-
 .expedition-loot-layout .bag-layout .actions{margin:2px 0;gap:3px}
 .expedition-loot-layout .bag-layout .actions button{min-height:26px;padding:2px 4px;font-size:11px;white-space:normal}
 .expedition-loot-layout .loot-tray-summary{margin:5px 0}
-.expedition-loot-layout>.loot-tray{
+.expedition-loot-layout>.loot-tray,.expedition-loot-stack>.loot-tray{
  min-width:0;min-height:0;align-self:stretch;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;
  padding:0 5px 5px;background:#302f37 var(--lineage-win-stone) repeat;border:1px solid #a18c72;
 }
@@ -964,7 +964,7 @@ body button:is([data-action="close-dialog"],.lineage-close):is(:hover,:active,:f
  background:#3b3b46 var(--lineage-pc-stone) repeat;
  border:4px solid #756044;border-image:var(--lineage-pc-hotframe) 5 round;
 }
-.expedition-loot-layout>.loot-tray{
+.expedition-loot-layout>.loot-tray,.expedition-loot-stack>.loot-tray{
  border:3px solid #756044;border-image:var(--lineage-pc-hotframe) 5 round;
 }
 .shaped-armor.shape-turn-2{clip-path:polygon(100% 100%,0 100%,0 33.3%,33.3% 33.3%,33.3% 0,66.7% 0,66.7% 33.3%,100% 33.3%)}
@@ -1124,11 +1124,8 @@ body button:is([data-action="close-dialog"],.lineage-close):is(:hover,:active,:f
 .expedition-bag-stack{min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
 .expedition-loot-layout.has-hunting-pet .bag-layout .bag-grid{width:min(85%,195px,max(54px,calc((100cqh - 103px) * var(--bag-columns) / 7)))}
 .expedition-loot-layout .pet-loot-bag{margin-top:4px;padding:3px}
-.pet-loot-bag h4{font-size:11px;margin:0 0 3px}
 .expedition-loot-layout.has-hunting-pet .bag-layout:not(:has(.is-selecting)) .bag-placement-hint{display:none}
 .expedition-loot-layout .pet-loot-bag .bag-grid{width:min(100%,calc(var(--bag-columns) * 30px));grid-template-columns:repeat(var(--bag-columns),minmax(0,1fr));aspect-ratio:var(--bag-columns) / var(--pet-rows);grid-template-rows:repeat(var(--pet-rows),minmax(0,1fr))}
-.pet-loot-piece{z-index:1;min-width:0;min-height:0;overflow:hidden;padding:1px}
-.pet-loot-piece .item-icon{width:100%;height:100%;max-width:32px;max-height:32px;margin:auto}
 </style>
 <style>
 .preview-tabs{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid #746b53}.preview-tabs button{flex:1;color:#eeead9;padding:7px 12px;border:1px solid #77705e;background:#29353c}.preview-tabs button[aria-pressed=true]{background:#a78c5b;color:#181911;border-color:#e1c88d;font-weight:700}
@@ -1365,12 +1362,30 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 #floor-loot.has-hunting-pet .expedition-bag-stack .bag-layout>.bag-grid{width:min(100%,175px)!important}
 #floor-loot.has-hunting-pet .bag-layout>p.empty{display:none}
 #floor-loot.has-hunting-pet .pet-loot-bag{padding:5px}
-#floor-loot.has-hunting-pet .pet-loot-bag h4{margin:0 0 4px}
 #floor-loot.has-hunting-pet .pet-loot-bag .bag-grid{width:min(100%,calc(var(--bag-columns) * 26px))!important;height:calc(var(--pet-rows) * 26px)!important;min-height:0!important;aspect-ratio:auto!important;grid-template-columns:repeat(var(--bag-columns),minmax(0,1fr));grid-template-rows:repeat(var(--pet-rows),minmax(0,1fr))}
 #floor-loot.has-hunting-pet .loot-item-actions{flex-wrap:wrap}
 #floor-loot.has-hunting-pet .loot-item-actions [data-action^="pack-pet-loot:"]{width:auto;max-width:100%;white-space:normal}
-@media(max-width:600px){#floor-loot.has-hunting-pet .expedition-bag-stack .bag-layout>.bag-grid{width:min(100%,132px)!important}}
 </style>
+<style>
+@media(max-width:600px){
+ .expedition-loot-stack{min-width:0;min-height:0;display:flex;flex-direction:column;gap:4px}
+ .expedition-loot-stack>.pet-loot-bag{flex:none}
+ .expedition-loot-stack>.loot-tray{flex:1;min-width:0}
+ #floor-loot.has-hunting-pet .expedition-loot-stack>.pet-loot-bag{margin:0;border:3px solid #756044;border-image:var(--lineage-pc-hotframe) 5 round}
+ #floor-loot.has-hunting-pet>.bag-layout, #floor-loot.has-hunting-pet .expedition-loot-stack>.pet-loot-bag{background:#3b3b46 var(--lineage-pc-stone) repeat}
+ #floor-loot .bag-grid .bag-piece-short small{display:none}
+ #floor-loot .bag-grid .bag-piece-short .loot-rotation-icon{flex:none;width:min(100%,24px);height:min(100%,24px)}
+ #floor-loot .bag-grid .loot-rotation-icon>img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated}
+ #floor-loot .bag-quick-rotate{font-size:11px;min-width:0;width:15px;height:15px;padding:0;opacity:.93}
+ #floor-loot .mobile-loot-placement{padding:4px;border-bottom:1px solid #786954}
+ #floor-loot .mobile-loot-placement .actions{flex-wrap:wrap}
+ #floor-loot .pet-loot-bag .pet-loot-piece{min-height:0;height:100%;padding:0}
+ #floor-loot .mobile-loot-placement .bag-placement-hint{margin:0 0 4px}
+}
+#floor-loot .pet-loot-bag .pet-slot-locked{filter:brightness(.33);opacity:.72}
+#floor-loot .pet-loot-piece[data-bag-drag]{touch-action:none}
+</style>
+<style>.pet-supply-reward{display:flex;align-items:center;gap:5px}.pet-supply-reward .pet-supply-icon{width:20px;height:20px;flex:none}</style>
 </head>
 <body>
 <header><div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>Lootineage</h1></div></div></header>
@@ -1471,6 +1486,7 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 <script src="smooth-sprites.js"></script>
 <script src="spirit-tomb-assets.js"></script>
 <script src="forms.js"></script>
+<script src="hunting-pet-rabbit.js"></script>
 <script src="lineage-sfx/monsters.js"></script>
 <script src="lineage-form-sfx/forms.js"></script>
 <script>
@@ -1765,6 +1781,7 @@ for (const [type,name] of Object.entries(scrollNames)) {
 Object.assign(items,{"skill-transfer-material":{"name":"靈魂石碎片","slot":"material","icon":"◇","iconUrl":"data:image/png;base64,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"},"skill-transfer-stone":{"name":"技能轉移石","slot":"material","icon":"◇","iconUrl":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAABGdBTUEAALGPC/xhBQAACklpQ0NQc1JHQiBJRUM2MTk2Ni0yLjEAAEiJnVN3WJP3Fj7f92UPVkLY8LGXbIEAIiOsCMgQWaIQkgBhhBASQMWFiApWFBURnEhVxILVCkidiOKgKLhnQYqIWotVXDjuH9yntX167+3t+9f7vOec5/zOec8PgBESJpHmomoAOVKFPDrYH49PSMTJvYACFUjgBCAQ5svCZwXFAADwA3l4fnSwP/wBr28AAgBw1S4kEsfh/4O6UCZXACCRAOAiEucLAZBSAMguVMgUAMgYALBTs2QKAJQAAGx5fEIiAKoNAOz0ST4FANipk9wXANiiHKkIAI0BAJkoRyQCQLsAYFWBUiwCwMIAoKxAIi4EwK4BgFm2MkcCgL0FAHaOWJAPQGAAgJlCLMwAIDgCAEMeE80DIEwDoDDSv+CpX3CFuEgBAMDLlc2XS9IzFLiV0Bp38vDg4iHiwmyxQmEXKRBmCeQinJebIxNI5wNMzgwAABr50cH+OD+Q5+bk4eZm52zv9MWi/mvwbyI+IfHf/ryMAgQAEE7P79pf5eXWA3DHAbB1v2upWwDaVgBo3/ldM9sJoFoK0Hr5i3k4/EAenqFQyDwdHAoLC+0lYqG9MOOLPv8z4W/gi372/EAe/tt68ABxmkCZrcCjg/1xYW52rlKO58sEQjFu9+cj/seFf/2OKdHiNLFcLBWK8ViJuFAiTcd5uVKRRCHJleIS6X8y8R+W/QmTdw0ArIZPwE62B7XLbMB+7gECiw5Y0nYAQH7zLYwaC5EAEGc0Mnn3AACTv/mPQCsBAM2XpOMAALzoGFyolBdMxggAAESggSqwQQcMwRSswA6cwR28wBcCYQZEQAwkwDwQQgbkgBwKoRiWQRlUwDrYBLWwAxqgEZrhELTBMTgN5+ASXIHrcBcGYBiewhi8hgkEQcgIE2EhOogRYo7YIs4IF5mOBCJhSDSSgKQg6YgUUSLFyHKkAqlCapFdSCPyLXIUOY1cQPqQ28ggMor8irxHMZSBslED1AJ1QLmoHxqKxqBz0XQ0D12AlqJr0Rq0Hj2AtqKn0UvodXQAfYqOY4DRMQ5mjNlhXIyHRWCJWBomxxZj5Vg1Vo81Yx1YN3YVG8CeYe8IJAKLgBPsCF6EEMJsgpCQR1hMWEOoJewjtBK6CFcJg4Qxwicik6hPtCV6EvnEeGI6sZBYRqwm7iEeIZ4lXicOE1+TSCQOyZLkTgohJZAySQtJa0jbSC2kU6Q+0hBpnEwm65Btyd7kCLKArCCXkbeQD5BPkvvJw+S3FDrFiOJMCaIkUqSUEko1ZT/lBKWfMkKZoKpRzame1AiqiDqfWkltoHZQL1OHqRM0dZolzZsWQ8ukLaPV0JppZ2n3aC/pdLoJ3YMeRZfQl9Jr6Afp5+mD9HcMDYYNg8dIYigZaxl7GacYtxkvmUymBdOXmchUMNcyG5lnmA+Yb1VYKvYqfBWRyhKVOpVWlX6V56pUVXNVP9V5qgtUq1UPq15WfaZGVbNQ46kJ1Bar1akdVbupNq7OUndSj1DPUV+jvl/9gvpjDbKGhUaghkijVGO3xhmNIRbGMmXxWELWclYD6yxrmE1iW7L57Ex2Bfsbdi97TFNDc6pmrGaRZp3mcc0BDsax4PA52ZxKziHODc57LQMtPy2x1mqtZq1+rTfaetq+2mLtcu0W7eva73VwnUCdLJ31Om0693UJuja6UbqFutt1z+o+02PreekJ9cr1Dund0Uf1bfSj9Rfq79bv0R83MDQINpAZbDE4Y/DMkGPoa5hpuNHwhOGoEctoupHEaKPRSaMnuCbuh2fjNXgXPmasbxxirDTeZdxrPGFiaTLbpMSkxeS+Kc2Ua5pmutG003TMzMgs3KzYrMnsjjnVnGueYb7ZvNv8jYWlRZzFSos2i8eW2pZ8ywWWTZb3rJhWPlZ5VvVW16xJ1lzrLOtt1ldsUBtXmwybOpvLtqitm63Edptt3xTiFI8p0in1U27aMez87ArsmuwG7Tn2YfYl9m32zx3MHBId1jt0O3xydHXMdmxwvOuk4TTDqcSpw+lXZxtnoXOd8zUXpkuQyxKXdpcXU22niqdun3rLleUa7rrStdP1o5u7m9yt2W3U3cw9xX2r+00umxvJXcM970H08PdY4nHM452nm6fC85DnL152Xlle+70eT7OcJp7WMG3I28Rb4L3Le2A6Pj1l+s7pAz7GPgKfep+Hvqa+It89viN+1n6Zfgf8nvs7+sv9j/i/4XnyFvFOBWABwQHlAb2BGoGzA2sDHwSZBKUHNQWNBbsGLww+FUIMCQ1ZH3KTb8AX8hv5YzPcZyya0RXKCJ0VWhv6MMwmTB7WEY6GzwjfEH5vpvlM6cy2CIjgR2yIuB9pGZkX+X0UKSoyqi7qUbRTdHF09yzWrORZ+2e9jvGPqYy5O9tqtnJ2Z6xqbFJsY+ybuIC4qriBeIf4RfGXEnQTJAntieTE2MQ9ieNzAudsmjOc5JpUlnRjruXcorkX5unOy553PFk1WZB8OIWYEpeyP+WDIEJQLxhP5aduTR0T8oSbhU9FvqKNolGxt7hKPJLmnVaV9jjdO31D+miGT0Z1xjMJT1IreZEZkrkj801WRNberM/ZcdktOZSclJyjUg1plrQr1zC3KLdPZisrkw3keeZtyhuTh8r35CP5c/PbFWyFTNGjtFKuUA4WTC+oK3hbGFt4uEi9SFrUM99m/ur5IwuCFny9kLBQuLCz2Lh4WfHgIr9FuxYji1MXdy4xXVK6ZHhp8NJ9y2jLspb9UOJYUlXyannc8o5Sg9KlpUMrglc0lamUycturvRauWMVYZVkVe9ql9VbVn8qF5VfrHCsqK74sEa45uJXTl/VfPV5bdra3kq3yu3rSOuk626s91m/r0q9akHV0IbwDa0b8Y3lG19tSt50oXpq9Y7NtM3KzQM1YTXtW8y2rNvyoTaj9nqdf13LVv2tq7e+2Sba1r/dd3vzDoMdFTve75TsvLUreFdrvUV99W7S7oLdjxpiG7q/5n7duEd3T8Wej3ulewf2Re/ranRvbNyvv7+yCW1SNo0eSDpw5ZuAb9qb7Zp3tXBaKg7CQeXBJ9+mfHvjUOihzsPcw83fmX+39QjrSHkr0jq/dawto22gPaG97+iMo50dXh1Hvrf/fu8x42N1xzWPV56gnSg98fnkgpPjp2Snnp1OPz3Umdx590z8mWtdUV29Z0PPnj8XdO5Mt1/3yfPe549d8Lxw9CL3Ytslt0utPa49R35w/eFIr1tv62X3y+1XPK509E3rO9Hv03/6asDVc9f41y5dn3m978bsG7duJt0cuCW69fh29u0XdwruTNxdeo94r/y+2v3qB/oP6n+0/rFlwG3g+GDAYM/DWQ/vDgmHnv6U/9OH4dJHzEfVI0YjjY+dHx8bDRq98mTOk+GnsqcTz8p+Vv9563Or59/94vtLz1j82PAL+YvPv655qfNy76uprzrHI8cfvM55PfGm/K3O233vuO+638e9H5ko/ED+UPPR+mPHp9BP9z7nfP78L/eE8/stRzjPAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAAJcEhZcwAACxMAAAsTAQCanBgAAA3tSURBVHic7ZtrjJzVecd/55z3Mu/s7OzFe/cuvoCNsUsJxoa4NoGYRC2XElFElBAKkRpFqKRqadVWSSrNuv2QXtSGJG3JB9pEygdKU6mNYkojWhEaIpuY2tjG69heG9sL9l5nZ3fmfee9ntMPswZDKNhe724l/Jfmw8yZOed//uc5z3me5z0jjDF8mCGXmsBS44oAS01gqXFFgKUmsNT40AtgLdXAQojB92s3xrxv++XCkggghBh8/Gt/W8owPP7ol8jlocdptP3B33yP2akphBCLIsKibwEhxOCGjdtLK9euobevi2YPVAJ6rr2zo5WegZVvfXfBCRljFu0FDJp3QxtjtDajgTEziTFDI745Pm3M7jdmzX/sGzZzv1kwTkvmA9C8vexCYDQIoFb1qdUjRC7jqtVXsfLataWF3A5LJkAiQcjGpAWQpBmhpTg9fZYs02y7+SNIB3b+92ucfPPsgomwZALY73pfaFY4ElpaW1FGYjmQaYjqIcIsnKtadAEqwMR0xGN/+GVsoWjvWI6ShmZboVNNeWaM5tZWNm37OAbNyNBezp58Y8H4LLoAFtBedPFsmybXppD3MCZDSUFUD0BnWJbAdmykbWE5HsoSC8pnUREDgYZqZRpRLCAqowgJJ6YmqFVqtFAlSyqk1Zuxcw4H9g8xfnp4wZzgoscBChoeXwosKZFSglBIIRE6w3YcbMsCBLZjYYzBsZ0F47OoAlxz3aZSBFSrCUIIpFRADnBIdYpOIgqFDvL5ZUAepQocPryHF3b+846F4rSoAkjbQgJpolECpFIgGsGYTjVZmiKUBCmRCoRyEFp/YL/zwaL6gO6r+glmoDpZxZisEQAAQggIfYxfJb9sGbmmZoRsNP5810s7gD0LxWlRLUDZDsYYktQ0AiDRmKQQAp1mGG2QlgVSoWxFGMUAGGOeXShOiyaAEGKwq6uHcr3MlD8FYk4AUweZQJpgjKa90Ey75yHDCH9sYsF5La4FWDapNmRZhjA0cgAaIbHONEaAUhZKKYyAul9ZcE6L6gM6O9rw/ZCgVkOqPFLkieMaRmtMkiKEoLnQhWM7/Pz0UUZPnVpwTosmwJ33P1ySUmKyBK0zlFQgZSMhzDKMbpwAQkoEArNwwd87sChboLH/V9DZvYLJyRoT5RpCSaQQxFFMve5j2w75QjP5jgJNXQWO7H2V1w8cWHBul80CzlVv+latKFnS5vTx4XcEL0ZKhAGdpehMI4UCBAaNSVO0AUsphAaUAiHJ5dxf6P//wqWGypdFACHE4JQxJQfI0zCr5w6eKrmuxR3X9u8A2LBxA2s3rGVidAK/Nom0FEJAPQxJozpu3sXNeeS9dnLNBfbtfZFwqvxW/6ExJRd4+ievEIQJ05UyylLcsu02osC/5BrivAU4tzLtQDD30sBUPaDdagKgp7+vpIRAZhlxHGPQCKkap4Ax6CRBSomyFFIqjFCQJGQmAygBnLOFMyOjjI68SRAHNOU90i3b8AoFNmz62CUVTeYlgBBi8Au//5XSijXXcc8jn2f0zDgzZ6aQ0nD0tUbwtvraXy5V45iPbttGX3c7rw0dpV6vI5UFRlAPfaJalb7lyyk0NyNVHYHFyf37AfjOzt2sXnMNACmw899+iOdqfvTMM+ikysZNWyg0uzz1/ed4/djRixZh3k7QqDwjr59k9PQpTFxFkeCc61VA6NeIgwAr14TWmihJEAKEkAhpQKekiUagkJaFmDspzqGrf4AsSzDAaAWcnKJt+QA9y3tQVhOVs2dBCKI4xHUvPmuclwUYYwbPhbPLr7q2lMt7PPCbD1OPY3rWrENnGceH9+MlMRIwGKoTsyRJMlcQlBCGZH4Nr6uTQmsrwVRAms1w2z0P0Npa5K4b+gB45Hf/BKkMK9dcQ3O+iU/c+xtkRvOzva+w/9ghfvW++0guIWuevwXMmZvX3ER7VzddfQP09A3Q27+CvoEVtLZ1EoYhRsekGrQxKGUhpWgkQ1qTphlCqUZOYBJq0zXq1Sq9y/vfGiczGYXmFiwhyTJNFKZICdKWBNUQkwm8QtNF878sTnDTr91T+uSnHiCLYnrXr0dkGV94+EEAKnHK6dNnqZSnEcJQz2pYlotpJAOE9ZB6PaC52ILrOPSu7MV2yrz84+cA+OJXniDwA1zLJg1jktkqmWMxO/YmE2OjrLrpo/T29HLHDasoXAL/yxIIiSwhLxUmM8R+xOjoGMPHTlOt1IjqNYTUZFlGlmRoYxBKgDEIBDozGKNRShFrTa0a4uTfrhlHgU9raxOO7WBZNlJJXNdltjLNZHmaYnsr+ZZmAC7lss+8T4HHd3yr1L2sg+5r16CNYsv160l1yl89+SQztVnu2PJx4kxz59abyLsemTGNkJcIKRS6WkP4Ph2dXegw4TOf2IwCvvyN7+LXAyQBWWhIkpBMJ5w6cphaEDCwZj2r11/P/Z99kChKeeq7T1OpVC96DhdsAUKIwfeKxqJ6QhRFzPozhFFMliQIDCtXr8ZVDuWJGSzHI+/aoOfWyEAjHTRoY9AGjM4wOkbN9esHPq3FAo7jopRqrHzOpRbUmBifIJ/36OzqJjOGYnsLY6OTnD5+7KIFuCALEEIM3v3g50phEJwrYuwBNgN4y/K0DbRz8OXdzFQCHviVm0mzmKt7+smnLj94/t/pW72GT2/fQhKBl/Pwci5xWAdhyFyb1HX51D33IoXmH364i7GxSc6+OcJM2cNKYjAZJw4PEfg+K9bdxLoNOT796OdJ05Tnn93J+JlRnn7izwB2XGwg9IEWIIQYbO/sLXX1Lsct5M99vJm5CM1WLkZYdHd0kiUp1TBBSEkSJnh5D2FL/DDCESAFKCFopHoGDERRgjYZUgqEkMzOBuRch3zOxbYcLNvCcW2qs1Wmp6cpFoq0trchLSgsa+PMqVNMvnHykiYPH2ABQojBh/7oT0u9AyvYdst2wjDk1x/4UimoVfi7HY+RaVP6zl9/jYFVVzP45LfoW72W/9z1EgP93dx92y24OcXzB/aSaMlYMEOSJPR0rcKybXZN7kIqydY7PomQgmvaHfwMDh7aTaHJI0pmMTLkzNAwlcos6264kfbWInc98jmUkvzjE09w9o0RXvzB05c8ebgAC5gpTzF6ZpRq4KN1gmMrOjt66V+xmvb2ZURhlfL4GJmxKLY0Y4RgaqpKZjJ0rOlo76A2WyNMDUiJZVvUo4QwqhP6AUEQkvccFBCGoJTEsXPYtoO0LKbLMwQ1n9a2IkZKUIIEycjwCZKgOq/JwwX4gAMv7wLl8Mbp4wjlsPXWreQsl8e++pfYjsXBPbsoT4xxdP9edJpx03U3MjlVIUk1SVJnxxcf4tTYJP/0/efo7VrGffduZ3JqliieIok1a65ezaqr+nh293GmyxVqY+OIMGT44AGmytNs334nxWKR3/rt3yEDnnzim0yPjfLTH/3LvCd/QQIU29qwbAfXtgj9GtPjY9iuR1d3N26i8ApF2ozAr1TIF/JYrqIp7xLHKbYF9Siio62FyoyP6zaeAzblXcjAdSyWL+9BS0EQRFi2g5N3MRlMjE+iTUqxWCTThixNkLZNvVpBEF2WyV+QAFF5GqetA8drAmEzdGgI36+y5+VdWDmPzRu34nnL6OpsIq0HHDpxiDhK6b+mH5Nk9BVbsW3FHz/6WeLUEEQJtmVx661bMUbwyk/3YNIMt8UhU5LhYwfwZ31+b8efUygWufP2zZDB3z/1PXJNea6/4WZqdR/45nzn/sECnJ/s9G5YX7K9HPligaZiK0pofL/G7GyF2ZkaLa0etuvhOjmi2CdOMlzXxvIaVR7bUkgFtVpESko9iojihJnaLMV8ASvnMT0+QWViiraOdlra2hpps4a8gswIxkcnyeExsKr//WhfFMSF3hY/FwTJpo6SUDbb7/4MJg5RRUlYD7GkDVKyYcN1WLZN/9q1xGFEQQgcR7Ju3Tq01ri2h7QUp0YmiFLNsWN7kVmC19lHUg+5ddNGXNdhtlrFUpIjB47i+wnf/ouvYjs2h4f2AvCRTZvZt+dn8y6dXnAofN5+GxRCDIbVcklISZvXRa5QJO86hHGMtCyieh1bWeTbPKx6yES5zNhEhVwuR+YpTCjQWpNpTbk8i20yela45Ja1kemMmcoscRIzXvM5PHScLIoYHj74jhrjq6/sQQhx93yfGl2wBbznj88Ljftv2FJCSAbWrEFnCdev20AYJ9z2sY+RxBEbb7wRS0n62toQxtDT0tD+dDkCIdl35DB+1afFbkNieL06hlfI09W8DMvJMXJmGNf1OHHkCMViCz954cf861NfX/hT4P1wbnAhxKCu14jimKjaDbaNV2zFNRphWyT1gJbWIllYR6DR5+VtRqekSMqVGsWmPF2d7RgjCJsl+VyOgl3AzXkkaTe241AeO0uaRJw9fvyyXJqYlwW8Z4fvSphuu/+hUugHfP3Jb5MGARvXryBLoTgn/e7XxkjSlKZCE17OZdexA9iuzcjRYwgjGHp1H0rCKy++hNEZQ/t37YDLd5X2sj8ZOp+YEGLQL0/ihxHKyqGaFDlAnzeq7TVT9DxcTyA1GCxmpgPOjJwhjkJGXj+Ba9sc2vfSZTn3343LbgG/MMCcRdx0+12lYqGZF3Y+A8DqX9pCsaWV2+/aRj2o8187n8NkMcdfe9vZLcZd4QV/Nnien3jH5yqLSrNT44yeHCGKIob3/8+CrPAHYcEt4P87PvR/mLgiwFITWGpcEWCpCSw1rgiw1ASWGlcEWGoCS43/BQXgAq8XryWlAAAAAElFTkSuQmCC"}});
 
 const contracts = {
+  petSupplies:{name:'馴獸師的補給',goal:'累計清完任意獵場 6 層',metric:'cleared',target:6,reward:'floating-eye-meat',amount:1},
   formScout:{name:'尋找變身印記',goal:'累計擊倒 60 隻怪',metric:'kills',target:60,reward:'form-pack-white',amount:1},
   formExpedition:{name:'變身卡巡獵',goal:'完整通關任意六層獵場 2 趟',metric:'full',target:2,reward:'form-pack-green',amount:1},
   patrol: {"name":"村外巡守","goal":"累計擊倒 30 隻怪","metric":"kills","target":30,"reward":"gold","amount":45},
@@ -4128,9 +4145,9 @@ function shapeCells(id,rotated = 0) {
   }
   return cells;
 }
-function fits(bag,id,x,y,rotated,ignore=-1,bagWidth=rules.bagWidth) {
+function fits(bag,id,x,y,rotated,ignore=-1,bagWidth=rules.bagWidth,bagHeight=rules.bagHeight) {
   const [w,h] = footprint(id,rotated);
-  if(x<0 || y<0 || x+w>bagWidth || y+h>rules.bagHeight) return false;
+  if(x<0 || y<0 || x+w>bagWidth || y+h>bagHeight) return false;
   const taken = new Set();
   bag.forEach((entry,index)=>{
     if(index!==ignore) for(const [dx,dy] of shapeCells(entry.id,entry.rotated)) taken.add(`${entry.x+dx}:${entry.y+dy}`);
@@ -4408,7 +4425,7 @@ function openPetKeeper(){
  const box=element('div',null,'pet-box');
  if(save.huntingPets.quest==='available'){
   box.append(element('h3','馴獸師的委託'),element('p','去任意獵場擊倒 100 隻狼，再回來找我。'),
-    petButton('接受委託',()=>{save.huntingPets.quest='active';save.huntingPets.kills=0;persist();openPetKeeper();}));
+    petButton('接受委託',()=>{save.huntingPets.quest='active';save.huntingPets.kills=0;persist();renderCamp();renderQuestBadge();openPetKeeper();}));
  }else if(save.huntingPets.quest==='active'){
   box.append(element('h3','馴獸師的委託'),element('p','擊倒狼 '+save.huntingPets.kills+' / 100'));
  }else if(save.huntingPets.quest==='choose'){
@@ -4416,7 +4433,7 @@ function openPetKeeper(){
   const choices=element('div',null,'pet-choices');
   petNames.forEach((name,i)=>{
    if(save.huntingPets.owned[i])return;
-   const choice=petButton('',()=>{save.huntingPets.owned[i]??={level:1,xp:0};save.huntingPets.selected=i;save.huntingPets.active=i;save.huntingPets.quest=save.huntingPets.owned.every(Boolean)?'finished':'available';save.huntingPets.kills=0;persist();updateMeters();openPetKeeper();});
+   const choice=petButton('',()=>{save.huntingPets.owned[i]??={level:1,xp:0};save.huntingPets.selected=i;save.huntingPets.active=i;save.huntingPets.quest=save.huntingPets.owned.every(Boolean)?'finished':'available';save.huntingPets.kills=0;persist();renderCamp();renderQuestBadge();updateMeters();openPetKeeper();});
    choice.classList.remove('ivory-action');
    const art=element('div',null,'pet-choice-art');
    art.append(petPicture(i));
@@ -4583,7 +4600,7 @@ function setupHuntingPets(){
  }
 }
 
-items['floating-eye-meat']={name:'漂浮之眼的肉',slot:'material',size:[1,1],icon:'◉'};
+items['floating-eye-meat']={name:'漂浮之眼的肉',slot:'material',size:[1,1],iconUrl:'data:image/png;base64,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'};
 const villageServices = [
   { x:331, y:181, label:'祭司', action:'open-sacrifice', area:[309,149,353,192] },
   { x:279, y:183, label:'工匠', action:'open-artisan', area:[255,148,303,191] },
@@ -4744,6 +4761,39 @@ class PixelWorld {
       Object.assign(view, { fromX: x, fromY: y, x: entity.x, y: entity.y, since: time, heading: nextHeading ?? view.heading });
     }
     return { x, y, progress, moving: progress<1 && (view.x!==view.fromX || view.y!==view.fromY), left: view.x < view.fromX, heading:view.heading };
+  }
+  drawHuntingPet(pet,owner,time){
+    let follower=this.huntingPetFollower;
+    if(!follower||follower.owner!==owner||follower.kind!==pet.kind||follower.cells!==owner.cells){
+      const spot=[[-1,0],[0,1],[1,0],[0,-1]].map(([dx,dy])=>({x:owner.x+dx,y:owner.y+dy}))
+        .find(tile=>!owner.cells||owner.cells.has(positionKey(tile)))??owner;
+      follower=this.huntingPetFollower={owner,kind:pet.kind,cells:owner.cells,
+        x:spot.x,y:spot.y,lastX:owner.x,lastY:owner.y};
+    }
+    if(follower.lastX!==owner.x||follower.lastY!==owner.y){
+      follower.x=follower.lastX;
+      follower.y=follower.lastY;
+      follower.lastX=owner.x;
+      follower.lastY=owner.y;
+    }
+    const view=this.position(follower,time);
+    const heading=view.heading??5;
+    const action=view.moving?'walk':'idle';
+    const frame=this.reduceMotion?0:Math.floor(time*(view.moving?12:5));
+    const progress=this.reduceMotion?0:view.moving?view.progress:(time*.8)%1;
+    const px=Math.round(view.x*16+8),py=Math.round(view.y*16+14);
+    this.box('#14121880',px-6,py-2,12,3);
+    const actor=pet.kind==='rabbit'?window.lootineageHuntingRabbit:originalSprites?.mobs.sourceMob45043;
+    const drawn=pet.kind==='raccoon'
+      ?drawBattleForm(this.ctx,'浣熊',action,heading,progress,px,py)
+      :drawOriginalSprite(this.ctx,actor,'hunting-pet:'+pet.kind,px,py,{heading,action,frame});
+    if(drawn)return;
+    const art=huntingPetArt[pet.index];
+    if(art?.naturalWidth){
+      const scale=Math.min(20/art.naturalWidth,16/art.naturalHeight);
+      const w=art.naturalWidth*scale,h=art.naturalHeight*scale;
+      this.ctx.drawImage(art,px-w/2,py-h,w,h);
+    }
   }
   heading(dx,dy) {
     if (!dx && !dy) return undefined;
@@ -5126,16 +5176,8 @@ class PixelWorld {
     const hero = run ?? (this.campHero ??= { x:10.125,y:6.5 });
     if(!run){hero.classId=classId;hero.heroSprite=heroSprite;}
     const shownPet=run?run.huntingPet:activeHuntingPet();
-    if (shownPet && (!run || run.hp>0)) {
-      const art=huntingPetArt[shownPet.index];
-      const pos=heroView??hero;
-      const px=Math.round(pos.x*16+21),py=Math.round(pos.y*16+15);
-      this.box('#14121890',px-1,py-2,19,4);
-      if(art?.naturalWidth){
-        const scale=Math.min(20/art.naturalWidth,16/art.naturalHeight);
-        const w=art.naturalWidth*scale,h=art.naturalHeight*scale;
-        ctx.drawImage(art,px+(18-w)/2,py-h,w,h);
-      }
+    if(shownPet&&(!run||run.hp>0)){
+      this.drawHuntingPet(shownPet,hero,time);
     }
     if (run?.companion && run.hp > 0) {
       const {x,y}=this.position(run.companion,time);
@@ -6134,6 +6176,7 @@ function bagGrid(interactive) {
     const item = items[entry.id];
     const tile = !active ? element('button') : element('span');
     tile.className = `bag-piece quality-${item.quality ?? 'common'}${ignore === index ? ' moving' : ''}`;
+    if(h===1)tile.classList.add('bag-piece-short');
     tile.style.gridArea = `${entry.y+1} / ${entry.x+1} / span ${h} / span ${w}`;
     applyShape(tile,entry.id,entry.rotated);
     tile.title = `${item.name} · ${w} × ${h}`;
@@ -6466,7 +6509,8 @@ function fillBoard(exclude) {
     const eligible=Object.keys(contracts).filter(id=>{
       const task=contracts[id];
       return id!==exclude&&!save.contractBoard.some(card=>card.id===id)
-        &&(!task.specific||stages.length)&&(task.metric!=='distinct'||visited.length>=task.target);
+        &&(!task.specific||stages.length)&&(task.metric!=='distinct'||visited.length>=task.target)
+        &&(task.reward!=='floating-eye-meat'||petKeeperUnlocked());
     });
     if(!eligible.length)break;
     const id=eligible[Math.floor(Math.random()*eligible.length)],task=contracts[id];
@@ -6545,9 +6589,14 @@ function renderBoardTasks(board) {
     const task=contracts[card.id],ready=card.progress>=task.target;
     const row=element('div',null,ready?'camp-option chosen quest-ready':'camp-option');
     const rewardNames={gold:'金幣',shards:'靈魂石碎片',xp:'經驗'};
+    const reward=element('small','獎勵 '+card.amount+' '+(rewardNames[task.reward]??items[task.reward].name));
+    if(task.reward==='floating-eye-meat'){
+      reward.classList.add('pet-supply-reward');
+      reward.prepend(gearIcon(items[task.reward],'pet-supply-icon'));
+    }
     row.append(element('strong',task.name),
       element('p',task.goal+(card.stage===null?'':' · '+routeStages[card.stage].name)),
-      element('small','獎勵 '+card.amount+' '+(rewardNames[task.reward]??items[task.reward].name)),
+      reward,
       element('p',(ready?'達標，待領獎勵':'進度')+' · '+card.progress+' / '+task.target));
     if(ready){
       const claim=button('領取獎勵','claim-contract:'+card.id,true);
@@ -6566,6 +6615,7 @@ function claimBoardTask(id) {
   if(task.reward==='gold')save.gold+=card.amount;
   else if(task.reward==='shards')save.transferMaterials+=card.amount;
   else if(task.reward==='xp')awardExperience(card.amount);
+  else if(task.reward==='floating-eye-meat')save.huntingPets.meat+=card.amount;
   else save.cardbook.packs[task.reward]+=card.amount;
   const position=save.contractBoard.indexOf(card);
   save.contractBoard.splice(position,1);
@@ -7603,33 +7653,55 @@ function petLootPlacement(run,entry){
   }
   return null;
 }
-function renderHuntingPetLoot(interactive){
+function renderHuntingPetLoot(interactive,showLocked=false){
   const pet=run.huntingPet;
   const {columns,rows}=huntingPetBagSize(pet);
+  const display=showLocked?huntingPetBagSize({level:petLevelCap}):{columns,rows};
   const entries=run.huntingPetBag;
   const panel=element('section',null,'pet-box pet-loot-bag');
-  panel.append(element('h4',petNames[pet.index]+'的背包 · '+occupiedSpace(entries)+' / '+columns*rows+' 格'));
+  panel.append(element('div',petNames[pet.index]+'的背包 · '+occupiedSpace(entries)+' / '+columns*rows+' 格','bag-title'));
   const grid=element('div',null,'bag-grid pet-grid');
-  grid.style.setProperty('--bag-columns',columns);
-  grid.style.setProperty('--pet-rows',rows);
-  grid.style.setProperty('--pet-columns',columns);
-  for(let index=0;index<columns*rows;index++){
-    const cell=element('div',null,'bag-cell');
-    cell.style.gridColumn=index%columns+1;
-    cell.style.gridRow=Math.floor(index/columns)+1;
+  grid.style.setProperty('--bag-columns',display.columns);
+  grid.style.setProperty('--pet-rows',display.rows);
+  grid.style.setProperty('--pet-columns',display.columns);
+  grid.dataset.petBag='true';
+  if(interactive&&['pending','pet'].includes(selected?.source))grid.classList.add('is-selecting');
+  for(let index=0;index<display.columns*display.rows;index++){
+    const x=index%display.columns,y=Math.floor(index/display.columns);
+    const unlocked=x<columns&&y<rows;
+    const selectable=unlocked&&interactive&&['pending','pet'].includes(selected?.source);
+    const cell=selectable?button('','place-pet-loot:'+x+':'+y):element('div');
+    cell.classList.add('bag-cell');
+    if(unlocked)cell.dataset.bagCell=x+':'+y;
+    else{
+      cell.classList.add('pet-slot-locked');
+      cell.title='尚未解鎖';
+    }
+    if(selectable)cell.setAttribute('aria-label','寵物背包第 '+(y+1)+' 列，第 '+(x+1)+' 格');
+    cell.style.gridColumn=x+1;
+    cell.style.gridRow=y+1;
     grid.append(cell);
   }
   entries.forEach((entry,index)=>{
     const [width,height]=footprint(entry.id,entry.rotated);
     const piece=interactive?button('', 'return-pet-loot:'+index):element('div');
-    piece.classList.add('pet-loot-piece');
+    const item=items[entry.id];
+    piece.classList.add('pet-loot-piece','bag-piece','quality-'+(item.quality??'common'));
+    if(height===1)piece.classList.add('bag-piece-short');
+    applyShape(piece,entry.id,entry.rotated);
     piece.style.gridColumn=(entry.x+1)+' / span '+width;
     piece.style.gridRow=(entry.y+1)+' / span '+height;
-    piece.append(gearIcon(items[entry.id]));
-    piece.title=items[entry.id].name;
+    if(interactive)piece.dataset.bagDrag='pet:'+index;
+    piece.append(item.iconUrl?lootRotationIcon(item,entry.rotated,'bag-weapon-icon'):element('b',item.icon));
+    if(height>1)piece.append(element('small',item.name));
+    piece.title=item.name;
     piece.setAttribute('aria-label',items[entry.id].name+(interactive?' · 放回戰利品':''));
     grid.append(piece);
   });
+  const outline=element('span',null,'bag-outline');
+  outline.hidden=true;
+  outline.setAttribute('aria-hidden','true');
+  grid.append(outline);
   panel.append(grid);
   return panel;
 }
@@ -7662,12 +7734,24 @@ function renderLootLayout(panel,interactive,scrollTop) {
   }));
   if(!run.pending.length)tray.append(element('p','目前沒有戰利品。','empty'));
   const title='第 '+(run.index+1)+' 層'+(interactive?'已清除':' · 遠征物品');
-  if(run.huntingPet){
+  const mobilePetLayout=Boolean(run.huntingPet)&&matchMedia('(max-width:600px)').matches;
+  if(mobilePetLayout){
+    const column=element('div',null,'expedition-loot-stack');
+    column.append(renderHuntingPetLoot(interactive,true),tray);
+    panel.replaceChildren(element('h3',title),bag,column);
+  }else if(run.huntingPet){
     const column=element('div',null,'expedition-bag-stack');
     column.append(bag,renderHuntingPetLoot(interactive));
     panel.replaceChildren(element('h3',title),column,tray);
   }else panel.replaceChildren(element('h3',title),bag,tray);
   panel.classList.toggle('has-hunting-pet',Boolean(run.huntingPet));
+  if(mobilePetLayout&&selected){
+    const placementControls=element('div',null,'mobile-loot-placement');
+    for(const node of bag.querySelectorAll(':scope > .bag-placement-hint, :scope > .actions')){
+      placementControls.append(node);
+    }
+    if(placementControls.childElementCount)trayHeading.after(placementControls);
+  }
   tray.scrollTop=scrollTop;
 }
 function render() {
@@ -8031,7 +8115,24 @@ function markEvents(start) {
   }
 }
 function getBagItem(selection) {
-  return (selection.source==='carried' ? run.bag : run.pending)[selection.index]?.id;
+  return (selection.source==='carried'?run.bag:selection.source==='pet'?run.huntingPetBag:run.pending)?.[selection.index]?.id;
+}
+function placePetLoot(selection,x,y){
+  if(!run.huntingPet||!['pending','pet'].includes(selection.source))return false;
+  const id=getBagItem(selection);
+  const fromPet=selection.source==='pet';
+  const {columns,rows}=huntingPetBagSize(run.huntingPet);
+  if(!id||!fits(run.huntingPetBag,id,x,y,selection.rotated,fromPet?selection.index:-1,columns,rows))return false;
+  const source=fromPet?run.huntingPetBag:run.pending;
+  const entry={...source[selection.index],x,y,rotated:selection.rotated};
+  if(fromPet)source[selection.index]=entry;
+  else{
+    source.splice(selection.index,1);
+    run.huntingPetBag.push(entry);
+  }
+  selected=null;
+  render();
+  return true;
 }
 function placeItem(selection, x, y) {
   const carried = selection.source === 'carried';
@@ -8049,9 +8150,9 @@ function placeItem(selection, x, y) {
   return true;
 }
 
-function returnToLootTray(index) {
-  if (phase!=='cleared' || !run.bag[index]) return;
-  const [{id,floor,rotated}]=run.bag.splice(index,1);
+function returnToLootTray(index,bag=run.bag) {
+  if (phase!=='cleared' || !bag?.[index]) return;
+  const [{id,floor,rotated}]=bag.splice(index,1);
   run.pending.push({id,floor,rotated});
   selected=null;
   log(`將${items[id].name}放回本層戰利品。`);
@@ -8063,15 +8164,19 @@ function showFootprint(grid, selection, x, y) {
   const id = getBagItem(selection);
   const [width,height] = footprint(id,selection.rotated);
   const left = Math.max(0,x), top = Math.max(0,y);
-  const right = Math.min(run.bagWidth,x+width), bottom = Math.min(rules.bagHeight,y+height);
-  const valid = fits(run.bag,id,x,y,selection.rotated,selection.source === 'carried' ? selection.index : -1,run.bagWidth);
+  const petGrid=grid.dataset.petBag==='true';
+  const {columns,rows}=petGrid?huntingPetBagSize(run.huntingPet):{columns:run.bagWidth,rows:rules.bagHeight};
+  const right=Math.min(columns,x+width),bottom=Math.min(rows,y+height);
+  const valid=(selection.source==='pending'||selection.source===(petGrid?'pet':'carried'))
+    &&fits(petGrid?run.huntingPetBag:run.bag,id,x,y,selection.rotated,
+      selection.source==='pending'?-1:selection.index,columns,rows);
   outline.hidden = right <= left || bottom <= top;
   outline.classList.remove('shaped-armor','shape-turn-1','shape-turn-2','shape-turn-3');
   if (!outline.hidden) {
     outline.style.gridArea = `${top+1} / ${left+1} / span ${bottom-top} / span ${right-left}`;
     outline.classList.toggle('invalid',!valid);
     outline.replaceChildren(lootRotationIcon(items[id],selection.rotated,'bag-weapon-icon'));
-    if(x>=0 && y>=0 && x+width<=run.bagWidth && y+height<=rules.bagHeight) applyShape(outline,id,selection.rotated);
+    if(x>=0 && y>=0 && x+width<=columns && y+height<=rows) applyShape(outline,id,selection.rotated);
   }
   return valid;
 }
@@ -8102,14 +8207,14 @@ document.addEventListener('pointerdown', event => {
   if(event.pointerType==='touch'&&handle.matches('.loot-tray .item-info'))return;
   const [source, indexText] = handle.dataset.bagDrag.split(':');
   const index = Number(indexText);
-  const entry = source === 'carried' ? run.bag[index] : null;
+  const entry=source==='carried'?run.bag[index]:source==='pet'?run.huntingPetBag[index]:null;
   const rotated=selected?.source===source && selected.index===index ? selected.rotated :
     (entry??run.pending[index])?.rotated??false;
   const cells = Array.from(document.querySelectorAll('#floor-loot [data-bag-cell]'));
   const rect = handle.getBoundingClientRect();
   const [width,height] = footprint(getBagItem({source,index}),rotated);
   drag = {
-    pointer: event.pointerId, source, index, rotated, handle, cells, grid: cells[0].closest('.bag-grid'),
+    pointer: event.pointerId, source, index, rotated, handle, cells,
     tray:byId('floor-loot').querySelector('.loot-tray'),
     startX: event.clientX, startY: event.clientY,
     offsetX: entry ? Math.min(width-1,Math.floor((event.clientX-rect.left)/rect.width*width)) : 0,
@@ -8119,20 +8224,19 @@ document.addEventListener('pointerdown', event => {
 function previewDrag(event) {
   drag.ghost.style.transform = `translate(${event.clientX+12}px,${event.clientY+12}px)`;
   const target=document.elementFromPoint(event.clientX,event.clientY);
-  drag.returnToTray=drag.source==='carried' && drag.tray.contains(target);
+  drag.returnToTray=drag.source!=='pending'&&drag.tray.contains(target);
   drag.tray.classList.toggle('return-target',drag.returnToTray);
   const cell = drag.cells.find(node => {
+    if(!target||node.closest('.bag-grid')!==target.closest('.bag-grid'))return false;
     const rect = node.getBoundingClientRect();
     return event.clientX >= rect.left && event.clientX < rect.right && event.clientY >= rect.top && event.clientY < rect.bottom;
   });
   const [col,row] = cell ? cell.dataset.bagCell.split(':').map(Number) : [-1,-1];
   const x = col-drag.offsetX, y = row-drag.offsetY;
-  if (!cell) {
-    drag.grid.querySelector('.bag-outline').hidden = true;
-    drag.destination = null;
-    return;
-  }
-  drag.destination = showFootprint(drag.grid,drag,x,y) ? {x,y} : null;
+  const grid=cell?.closest('.bag-grid');
+  if(drag.grid!==grid&&drag.grid)drag.grid.querySelector('.bag-outline').hidden=true;
+  drag.grid=grid;
+  drag.destination=grid&&showFootprint(grid,drag,x,y)?{x,y,pet:grid.dataset.petBag==='true'}:null;
 }
 document.addEventListener('pointermove', event => {
   if (!drag || drag.pointer !== event.pointerId) return;
@@ -8155,11 +8259,15 @@ function stopDrag(event) {
     if (event.type === 'pointerup') previewDrag(event);
     drag.ghost.remove();
     drag.handle.classList.remove('drag-origin');
-    drag.grid.querySelector('.bag-outline').hidden = true;
+    if(drag.grid)drag.grid.querySelector('.bag-outline').hidden=true;
     suppressDragClick = true;
     drag.tray.classList.remove('return-target');
-    if (event.type==='pointerup' && drag.returnToTray) returnToLootTray(drag.index);
-    else if (event.type==='pointerup' && drag.destination) placeItem(drag,drag.destination.x,drag.destination.y);
+    if(event.type==='pointerup'&&drag.returnToTray)returnToLootTray(drag.index,drag.source==='pet'?run.huntingPetBag:run.bag);
+    else if(event.type==='pointerup'&&drag.destination){
+      const {x,y,pet}=drag.destination;
+      if(pet)placePetLoot(drag,x,y);
+      else placeItem(drag,x,y);
+    }
   }
   drag = null;
 }
@@ -8419,6 +8527,8 @@ document.addEventListener('click', event => {
       run.pending.splice(position,1);
       selected=null;
       render();
+    }else if(action==='place-pet-loot'&&selected){
+      placePetLoot(selected,position,Number(row));
     }else if(action==='return-pet-loot'&&run.huntingPetBag?.[position]){
       const [entry]=run.huntingPetBag.splice(position,1);
       run.pending.push({id:entry.id,rotated:entry.rotated});
@@ -8510,10 +8620,16 @@ function startLocalExpedition(stageIndex,portal=false){
       const stats = characterStats(save.gear,{...save.attrs,str:(save.attrs.str??0)+(collectionComplete(0)?2:0)},selectedTalents(),save.classId,save.mastery,activeHuntingPet());
       const form=equippedFormBonus();
       if(form.name)preloadBattleForm(form.name);
+      const huntingPet=activeHuntingPet();
+      if(huntingPet?.kind==='raccoon')preloadBattleForm('浣熊');
+      else if(huntingPet){
+        const sprite=huntingPet.kind==='rabbit'?window.lootineageHuntingRabbit:originalSprites?.mobs.sourceMob45043;
+        if(sprite)routeImage('original:hunting-pet:'+huntingPet.kind,sprite.image);
+      }
       run = { greenPortal:portal||null,form,autoCastRules:structuredClone(save.autoCastRules),seed, stage, stageIndex, replay:stageIndex<save.stageCleared, bagWidth:expeditionBagWidth(), classId:save.classId, heroSprite:activeHeroSprite(), talents:selectedTalents(), stats, hp:stats.maxHp, mp:stats.maxMp, potionUses:rules.potionUses, foundValue:0, bag:[], pending:[], xp:0,
         kills:0, elites:0, cleared:0, spellPity:save.spellPity, spellPityHits:save.spellPityHits, mastery:save.mastery, masteryXp:{}, pet:save.activePet ? {id:save.activePet,bond:save.bonds[save.activePet]} : null };
       save.gold-=cost;
-      run.huntingPet=activeHuntingPet();
+      run.huntingPet=huntingPet;
       run.huntingPetBag=[];
       run.expeditionPotions=activePotions;
       run.potionEffects={haste:0,spellPower:0,manaRegen:0};
