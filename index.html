@@ -4388,7 +4388,7 @@ class PixelWorld {
   }
   effect(event, time) {
     const { ctx } = this;
-    const age = time-event.at-(this.reduceMotion?0:(event.jump??event.volleyArrow??0)*.075);
+    const age = time-event.at-(this.reduceMotion?0:(event.jump??0)*.075);
     if (age<0) return;
     const delay = this.flight(event);
     const x = event.x*16+8, y = event.y*16+4;
@@ -5083,6 +5083,13 @@ function playCombatClip(id, delay, volume, rate=1) {
   gain.gain.value=volume*soundLevel();
   source.connect(gain).connect(audio.destination);
   source.start(audio.currentTime+delay);
+}
+const tripleShotInterval=.11;
+function playTripleShotWhoosh(delay){
+  if(!soundLevel())return;
+  const clip=new Audio('lineage-form-sfx/1555.wav');
+  clip.volume=.55*soundLevel();
+  setTimeout(()=>{if(soundLevel())void clip.play().catch(()=>{});},delay*1000);
 }
 function play(high = false, impact) {
   if (!soundLevel() || !window.AudioContext) return;
@@ -7186,14 +7193,18 @@ let criticalShake;
 function markEvents(start) {
   const recent=events.slice(start);
   const at=performance.now()/1000;
-  for (const event of recent) event.at=at+(event.offhandStrike ? .20 : 0);
+  for (const event of recent) {
+    const volleyDelay=(event.volleyArrow??0)*tripleShotInterval;
+    event.at=at+(event.offhandStrike ? .20 : volleyDelay);
+    if(event.volleyArrow!=null)playTripleShotWhoosh(volleyDelay);
+  }
   const attacks=recent.filter(event=>event.style!=='enemy'&&event.target&&event.text);
   const impact=attacks.find(event=>event.crit)??attacks[0]??recent.find(event=>event.style==='enemy');
   const hitEvent=attacks.find(event=>event.source===run);
   const hurtEvent=recent.find(event=>event.style==='enemy'&&event.target===run&&event.text!=='抵擋');
   const formName=run.form?.name;
   const formSounds=lineageFormSounds[formName];
-  if(hitEvent&&(hitEvent.style==='sword'||hitEvent.style==='arrow')){
+  if(hitEvent&&hitEvent.volleyArrow==null&&(hitEvent.style==='sword'||hitEvent.style==='arrow')){
     playFormSound(formSounds?.attack,0,.5);
   }
   if(hitEvent){
@@ -7210,7 +7221,7 @@ function markEvents(start) {
     if(!event.killed||fallen.has(event.target))continue;
     fallen.add(event.target);
     const sound=lineageMonsterSounds[event.target.name]?.death;
-    if(sound)void playLineageSound(sound,.12,.52);
+    if(sound)void playLineageSound(sound,event.volleyArrow==null?.12:event.at-at+world.flight(event),.52);
   }
   if(impact?.crit&&!world.reduceMotion){
     const battle=run, floor=run.index;
@@ -7758,7 +7769,7 @@ function frame(now) {
     if (message) log(message);
     checkFloor();
   }
-  events = events.filter(event => now/1000-event.at < (event.style==='loot' ? (event.duration??1.55) : .7+(event.jump??event.volleyArrow??0)*.075));
+  events = events.filter(event => now/1000-event.at < (event.style==='loot' ? (event.duration??1.55) : .7+(event.jump??0)*.075));
   world.draw(run,events,now/1000,save.classId,activeHeroSprite());
   requestAnimationFrame(frame);
 }
