@@ -3123,13 +3123,13 @@ function spawnCaveWave(run) {
   return true;
 }
 
-function path(run, start, goal, approachScore, blocked) {
+function path(run, start, goal, approachScore, blocked, traceTwoSteps=false) {
   const queue = [{ x: start.x, y: start.y, first: null }];
   const seen = new Set([positionKey(start)]);
   let bestStep = null;
   let bestScore = approachScore?.(start);
   for (const current of queue) {
-    if (goal(current)) return current.first;
+    if (goal(current)) return traceTwoSteps ? {first:current.first,second:current.second} : current.first;
     if (approachScore && current.first) {
       const score = approachScore(current);
       if (score < bestScore) {
@@ -3141,7 +3141,9 @@ function path(run, start, goal, approachScore, blocked) {
       const x = current.x + dx, y = current.y + dy, key = `${x},${y}`;
       if (!run.cells.has(key) || seen.has(key) || blocked?.(x,y) || run.enemies.some(e => e !== start && e.x === x && e.y === y)) continue;
       seen.add(key);
-      queue.push({ x, y, first: current.first ?? { x, y } });
+      const next = { x, y, first: current.first ?? { x, y } };
+      if(traceTwoSteps&&current.first)next.second=current.second??{x,y};
+      queue.push(next);
     }
   }
   return bestStep;
@@ -3308,6 +3310,37 @@ function pushWindTarget(run,enemy){
   const second={x:2*first.x-enemy.x,y:2*first.y-enemy.y};
   Object.assign(enemy,safe(second)?second:first);
   enemy.windResumePursuit=run.tick+2;
+}
+function moveSummon(run,ally,ownerDistances){
+  const heroTile=(x,y)=>run.x===x&&run.y===y;
+  const otherSummon=(x,y)=>run.summons.some(other=>other!==ally&&other.hp>0&&other.x===x&&other.y===y);
+  const occupied=(x,y)=>heroTile(x,y)||otherSummon(x,y);
+  const ownerScore=tile=>ownerDistances.get(positionKey(tile))??Infinity;
+  const flank=tile=>ownerScore(tile)<=6&&run.enemies.some(foe=>foe.hp>0&&distance(tile,foe)===1);
+  const openFlank=tile=>flank(tile)&&!occupied(tile.x,tile.y);
+  for(let stride=0;stride<2;stride++){
+    const distanceToOwner=ownerScore(ally);
+    const canChase=distanceToOwner<=6&&run.enemies.length>0;
+    const atEnemy=canChase&&flank(ally);
+    if(atEnemy&&!otherSummon(ally.x,ally.y))break;
+    const shortest=canChase?path(run,ally,openFlank,undefined,heroTile,true):null;
+    let next=shortest?.first;
+    if(next&&otherSummon(next.x,next.y)){
+      // Crossing an ally is allowed only when both steps end on a free tile this turn.
+      const landing=shortest.second;
+      if(stride===0&&landing&&!occupied(landing.x,landing.y)){
+        Object.assign(ally,landing);
+        break;
+      }
+      next=path(run,ally,openFlank,undefined,occupied);
+      if(!next)break;
+    }
+    if(!next&&atEnemy)break;
+    if(!next&&canChase)next=path(run,ally,flank,undefined,heroTile);
+    if(!next&&distanceToOwner>2)next=path(run,ally,tile=>ownerScore(tile)<=2,ownerScore,occupied);
+    if(!next)break;
+    Object.assign(ally,next);
+  }
 }
 function step(run, gear, events) {
   const stats=run.stats ?? characterStats(gear);
@@ -3479,19 +3512,7 @@ function step(run, gear, events) {
       const due=ally.nextAttackTick;
       ally.nextAttackTick=(run.tick-due<1?due:run.tick)+ally.cadence;
       message=damageFoe(run,adjacent,Math.max(1,ally.attack*(1+(run.form?.stat==='召喚攻擊繼承率'?run.form.power:0))-Math.floor(adjacent.armor*.35)),events,'sword',false,undefined,ally)||message;
-    }else if((!adjacent||outOfLeash)&&run.tick%2===0){
-      const occupied=(x,y)=>(run.x===x&&run.y===y)
-        ||run.summons.some(other=>other!==ally&&other.hp>0&&other.x===x&&other.y===y);
-      const chase=!outOfLeash&&run.enemies.length
-        ? path(run,ally,tile=>run.enemies.some(foe=>distance(tile,foe)===1),undefined,occupied)
-        : null;
-      const ownerScore=tile=>ownerDistances.get(positionKey(tile))??Infinity;
-      const follow=!chase&&ownerDistance>2
-        ? path(run,ally,tile=>ownerScore(tile)<=2,ownerScore,occupied)
-        : null;
-      const next=chase||follow;
-      if(next)Object.assign(ally,next);
-    }
+    }else moveSummon(run,ally,ownerDistances);
   }
   let distances;
   for (const foe of run.enemies) {
