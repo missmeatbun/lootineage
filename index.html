@@ -2315,13 +2315,14 @@ function enhanceEquipment(id,scrollId,rng=Math.random) {
 function transferEquipmentSkill(sourceId,targetId) {
   const source=items[sourceId], target=items[targetId];
   const skill=source?.passive??source?.ability;
-  if(!skill||!target||target.ability||target.passive||!canReceiveNewSkill(target,skill)
+  const replacedSkill=target?.passive??target?.ability;
+  if(!skill||!target||replacedSkill===skill||!canReceiveNewSkill(target,skill)
     ||!spellEligible(targetId,target,skill))return null;
   if(!target.classes?.some(role=>classCanUseGearSkill(target,skill,role)))return null;
   const nextSource=sourceId.split('@')[0]+'@none';
   const nextTarget=targetId.split('@')[0]+'@'+skill;
   if(!restoreKnightItem(nextSource)||!restoreKnightItem(nextTarget))return null;
-  return {source:nextSource,target:nextTarget,skill};
+  return {source:nextSource,target:nextTarget,skill,replacedSkill};
 }
 
 function transferStarterLightArrow(sourceId,targetId) {
@@ -5737,17 +5738,27 @@ function renderSkillTransfer(board){
   });
   const move=button('使用轉移石','transfer-equipment-skill',true);
   const cost=element('p');
+  const overwrite=element('p');
+  overwrite.setAttribute('role','status');
   const showCost=()=>{
     const entry=target.value===''?null:entries[Number(target.value)];
     const fee=entry?skillTransferFee(items[entry.id]):null;
     cost.textContent=fee===null?'白 500 · 藍 600 · 紫 800 · 黃 1,000 · 紅 2,000 金幣':'所需金幣 '+fee.toLocaleString('zh-TW')+'／持有 '+save.gold.toLocaleString('zh-TW');
+    const current=entry?items[entry.id]:null;
+    const replaceName=(knightPassives[current?.passive]??abilities[current?.ability])?.name;
+    overwrite.textContent=replaceName?'轉移後會覆蓋「'+replaceName+'」。':'';
+    overwrite.hidden=!replaceName;
     move.disabled=phase!=='camp'||save.transferStones<1||fee===null||save.gold<fee;
   };
   const updateTargets=()=>{
     target.replaceChildren(option('選擇接收技能的裝備'));
     const from=source.value===''?null:entries[Number(source.value)];
     entries.forEach((entry,index)=>{
-      if(from&&transferEquipmentSkill(from.id,entry.id))target.append(option(asLabel(entry),String(index)));
+      if(!from||source.value===String(index))return;
+      const result=transferEquipmentSkill(from.id,entry.id);
+      if(!result)return;
+      const replaced=(knightPassives[result.replacedSkill]??abilities[result.replacedSkill])?.name;
+      target.append(option(asLabel(entry)+(replaced?' · 覆蓋 '+replaced:''),String(index)));
     });
     target.disabled=source.disabled||target.options.length===1;
     showCost();
@@ -5756,10 +5767,10 @@ function renderSkillTransfer(board){
   source.addEventListener('change',updateTargets);
   target.addEventListener('change',showCost);
   updateTargets();
-  row.append(source,target,cost,move);
+  row.append(source,target,cost,overwrite,move);
 }
 function moveEquipmentSkill(){
-  if(save.transferStones<1)return;
+  if(phase!=='camp'||save.transferStones<1)return;
   const sourceValue=byId('skill-transfer-source')?.value,targetValue=byId('skill-transfer-target')?.value;
   if(!/^\d+$/.test(sourceValue??'')||!/^\d+$/.test(targetValue??'')||sourceValue===targetValue)return;
   const entries=equipmentTransferEntries();
@@ -5770,14 +5781,19 @@ function moveEquipmentSkill(){
   const result=transferEquipmentSkill(source.id,target.id);
   if(!result)return;
   const name=(knightPassives[result.skill]??abilities[result.skill]).name;
-  if(!confirm(`消耗 1 顆轉移石與 ${fee.toLocaleString('zh-TW')} 金幣，把「${name}」從「${items[source.id].name}」移到「${items[target.id].name}」？`))return;
+  const replaced=(knightPassives[result.replacedSkill]??abilities[result.replacedSkill])?.name;
+  const warning=replaced?'原有的「'+replaced+'」會被覆蓋。'+String.fromCharCode(10):'';
+  if(!confirm(warning+`消耗 1 顆轉移石與 ${fee.toLocaleString('zh-TW')} 金幣，把「${name}」從「${items[source.id].name}」移到「${items[target.id].name}」？`))return;
+  const next={...save,gear:{...save.gear},bag:[...save.bag],transferStones:save.transferStones-1,gold:save.gold-fee};
   for(const [entry,id] of [[source,result.source],[target,result.target]]){
-    const storage=typeof entry.position==='number'?save.bag:save.gear;
+    const storage=typeof entry.position==='number'?next.bag:next.gear;
     storage[entry.position]=id;
   }
-  save.transferStones--;
-  save.gold-=fee;
-  persist();
+  if(!writeProgress(next)){
+    log('無法儲存，技能轉移未完成。');
+    return;
+  }
+  Object.assign(save,next);
   log(`已將「${name}」轉移至${items[result.target].name}。`);
   render();
 }
