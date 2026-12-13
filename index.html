@@ -3322,29 +3322,48 @@ function moveSummon(run,ally,ownerDistances){
   const occupied=(x,y)=>heroTile(x,y)||otherSummon(x,y);
   const ownerScore=tile=>ownerDistances.get(positionKey(tile))??Infinity;
   const flank=tile=>ownerScore(tile)<=6&&run.enemies.some(foe=>foe.hp>0&&distance(tile,foe)===1);
+  const nonHeroFlank=tile=>flank(tile)&&!heroTile(tile.x,tile.y);
   const openFlank=tile=>flank(tile)&&!occupied(tile.x,tile.y);
+  const unblocked=()=>false;
   for(let stride=0;stride<2;stride++){
+    const advance=(goal,blocked,approachScore,route=path(run,ally,goal,undefined,undefined,true))=>{
+      let next=route?.first;
+      if(next&&blocked(next.x,next.y)){
+        // Cross an occupied tile only when there is time to land past it this tick.
+        const landing=route.second;
+        if(stride===0&&landing&&!blocked(landing.x,landing.y)){
+          Object.assign(ally,landing);
+          stride++;
+          return true;
+        }
+        next=null;
+      }
+      next??=path(run,ally,goal,approachScore,blocked);
+      if(!next)return false;
+      Object.assign(ally,next);
+      return true;
+    };
     const distanceToOwner=ownerScore(ally);
-    const canChase=distanceToOwner<=6&&run.enemies.length>0;
-    const atEnemy=canChase&&flank(ally);
-    if(atEnemy&&!otherSummon(ally.x,ally.y))break;
-    const shortest=canChase?path(run,ally,openFlank,undefined,heroTile,true):null;
-    let next=shortest?.first;
-    if(next&&otherSummon(next.x,next.y)){
-      // Crossing an ally is allowed only when both steps end on a free tile this turn.
-      const landing=shortest.second;
-      if(stride===0&&landing&&!occupied(landing.x,landing.y)){
-        Object.assign(ally,landing);
+    if(distanceToOwner<=6&&run.enemies.length>0){
+      if(openFlank(ally))break;
+      const openRoute=path(run,ally,openFlank,undefined,undefined,true);
+      if(openRoute){
+        if(advance(openFlank,occupied,undefined,openRoute))continue;
         break;
       }
-      next=path(run,ally,openFlank,undefined,occupied);
-      if(!next)break;
+      if(nonHeroFlank(ally))break;
+      const stackRoute=path(run,ally,nonHeroFlank,undefined,undefined,true);
+      if(stackRoute){
+        if(advance(nonHeroFlank,heroTile,undefined,stackRoute))continue;
+        break;
+      }
+      // Share the player tile only when it is the only reachable attack position.
+      if(flank(run)){
+        if(heroTile(ally.x,ally.y))break;
+        if(advance(tile=>heroTile(tile.x,tile.y),unblocked))continue;
+      }
     }
-    if(!next&&atEnemy)break;
-    if(!next&&canChase)next=path(run,ally,flank,undefined,heroTile);
-    if(!next&&distanceToOwner>2)next=path(run,ally,tile=>ownerScore(tile)<=2,ownerScore,occupied);
-    if(!next)break;
-    Object.assign(ally,next);
+    if(distanceToOwner<=2||!advance(tile=>ownerScore(tile)<=2&&!occupied(tile.x,tile.y),occupied,ownerScore))break;
   }
 }
 function step(run, gear, events) {
