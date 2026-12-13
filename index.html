@@ -1744,7 +1744,7 @@ const knightPassives={
   reinforcedArmor:{name:'增幅防禦',armor:2,detail:'護甲 +2。'},
   thornArmor:{name:'尖刺盔甲',ratios:[0,.05,.08,.11],detail:'受到貼身攻擊且實際扣血時，反傷等於自身護甲的 5%、8%、11%，至少 1 點。'},
   shieldDefense:{name:'堅固防禦',ratio:.25,detail:'裝備盾牌時，受到的魔法傷害再減少 25%。'},
-  swordCounter:{name:'反擊屏障',detail:'裝備雙手劍時，貼身受擊最多每回合反擊一隻。反擊無法暴擊，並重置普攻間隔。'},
+  swordCounter:{name:'反擊屏障',ratios:[0,.55,.70,.85],detail:'裝備雙手劍時，貼身受擊最多每回合反擊一隻。反擊無法暴擊，並重置普攻間隔。'},
 };
 const commonSpells=['teleport','daylight','protection','lightArrow','holyWeapon'];
 const mageSpellFamilies={
@@ -1770,7 +1770,7 @@ const abilities = {
   elfFire:{name:'火焰武器',type:'elementPassive',elfOnly:true,detail:'近戰傷害提高 15%。'},
   elfEarth:{name:'大地防護',type:'elementPassive',elfOnly:true,detail:'增加 1 點魔防。被兩隻以上的怪物貼身時減傷 2%。'},
   elfWater:{name:'水之元氣',type:'elfHeal',elfOnly:true,mana:10,delay:18,detail:'消耗法力回復自身生命。'},
-  tripleShot:{name:'三重矢',type:'elfVolley',elfOnly:true,mana:9,delay:12,detail:'遠程武器限定。瞬發三次普攻，可各自暴擊，同一次施放的命中特效只判定一次。'},
+  tripleShot:{name:'三重矢',type:'elfVolley',elfOnly:true,mana:9,delay:12,detail:'弓弩限定，瞬發三箭，可各自暴擊。目標倒下時，剩餘箭矢轉向射程內的敵人。'},
   teleport:{name:'傳送術',type:'commonBuff',mana:10,delay:16,duration:12,detail:'移動速度 +50%，持續 12 回合。'},
   daylight:{name:'日光術',type:'commonBuff',mana:4,delay:24,duration:12,heal:2,healEvery:2,detail:'每 2 回合自然回復 2 點生命，持續 12 回合。'},
   protection:{name:'保護罩',type:'commonBuff',mana:8,delay:16,duration:12,armor:2,detail:'護甲 +2，持續 12 回合。'},
@@ -1787,6 +1787,7 @@ const lineageSkillIcons={"shieldDefense":"data:image/png;base64,iVBORw0KGgoAAAAN
 lineageSkillIcons.meditation="data:image/png;base64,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";
 const sacrificeMilestones=[10,30,60];
 const sacrificeMultipliers=[0,.5,.6,.7];
+const sacrificeDaylightHeal=[0,.5,1,2];
 const sacrificedCastId=id=>'sacrifice~'+id;
 const sacrificeRank=count=>sacrificeMilestones.filter(target=>(count??0)>=target).length;
 function sacrificeAbility(id){
@@ -2842,7 +2843,7 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery) {
     stunChance:Math.min(1,(weapon.stunChance??0)+knightPassives.impactStun.chance*passive('impactStun')+talented.stunBonus),
     reflectRatio:classId==='knight' ? knightPassives.thornArmor.ratios[equippedSkillStacks('thornArmor',gear)]*potency('thornArmor') : 0,
     magicReduction:knightPassives.shieldDefense.ratio*passive('shieldDefense'),
-    swordCounter:passive('swordCounter'),
+    swordCounter:classId==='knight'?knightPassives.swordCounter.ratios[equippedSkillStacks('swordCounter',gear)]*potency('swordCounter'):0,
     crit:Math.min(.55,rules.critChance+bonus.crit+talented.critBonus), dodge:Math.min(.40,bonus.dodge),
   };
 }
@@ -3179,7 +3180,7 @@ function lineClear(run, a, b) {
 }
 function target(run, range) {
   return [...run.enemies].sort((a, b) => distance(a, run) - distance(b, run))
-    .find(enemy => distance(enemy, run) <= range && lineClear(run, run, enemy));
+    .find(enemy => enemy.hp>0 && distance(enemy, run) <= range && lineClear(run, run, enemy));
 }
 function commonSpellActive(run,id) {
   return Boolean(run && run.tick<(run.commonBuffs?.[id]??0));
@@ -3205,8 +3206,9 @@ function rangedPower(run,enemy,stats){
 }
 function hit(run, enemy, attack, events, style, weaponStats, flat=0, primary=true, canCrit=true) {
   const crit = style !== 'pet' && run.rng() < (weaponStats?.crit ?? run.stats?.crit ?? rules.critChance) && canCrit;
-  if (weaponStats && commonSpellActive(run,'holyWeapon')) {
-    attack+=(abilities.holyWeapon.damage+(enemy.undead?abilities.holyWeapon.undeadDamage:0))*buffStrength(run,'holyWeapon');
+  const holyWeaponStrength=weaponStats?buffStrength(run,'holyWeapon'):0;
+  if (holyWeaponStrength) {
+    attack+=(abilities.holyWeapon.damage+(enemy.undead?abilities.holyWeapon.undeadDamage:0))*holyWeaponStrength;
   }
   if(weaponStats&&run.form?.stat===(style==='arrow'?'遠程武器傷害':'近戰武器傷害'))attack*=1+run.form.power;
   const variance = 1 + (run.rng() * 2 - 1) * rules.damageVariance;
@@ -3309,7 +3311,10 @@ function step(run, gear, events) {
     const {duration,healEvery,heal}=abilities.daylight;
     const age=run.tick-(run.commonBuffs[key]-duration-1);
     if(age>0&&age%healEvery===0){
-      run.hp=Math.min(stats.maxHp,run.hp+Math.ceil(heal*(run.commonBuffStrength?.[key]??1)));
+      const recovery=key===sacrificedCastId('daylight')
+        ? heal*(run.commonBuffStrength?.[key]??0)
+        : Math.ceil(heal*(run.commonBuffStrength?.[key]??1));
+      run.hp=Math.min(stats.maxHp,run.hp+recovery);
     }
   }
   if (run.destination && distance(run,run.destination)===0) run.destination=null;
@@ -3390,8 +3395,9 @@ function step(run, gear, events) {
       run.potionWalkMeter=(run.potionWalkMeter??0)+(run.potionEffects?.haste??0)+(run.form?.stat==='戰鬥移速'?run.form.power:0)+(stats.collection?.speed??0);
       const potionStep=run.potionWalkMeter>=1-1e-9;
       if(potionStep)run.potionWalkMeter-=1;
-      if (talentStep||windStep||potionStep||commonSpellActive(run,'teleport')) {
-        run.teleportSteps=(run.teleportSteps??0)+4*buffStrength(run,'teleport');
+      const teleportStrength=buffStrength(run,'teleport');
+      if (talentStep||windStep||potionStep||teleportStrength) {
+        run.teleportSteps=(run.teleportSteps??0)+4*teleportStrength;
         if (talentStep||windStep||potionStep||run.teleportSteps>=8) {
           if (!talentStep&&!windStep&&!potionStep) run.teleportSteps-=8;
           const goal=run.destination ? tile=>distance(tile,run.destination)===0 :
@@ -3486,7 +3492,7 @@ function step(run, gear, events) {
       run.lastCounterTick=run.tick;
       run.nextAttackTick=Math.max(run.nextAttackTick??0,run.tick+attackEvery);
       const first=events.length;
-      message=hit(run,foe,attack*stats.swordCounter*(equippedSkillStacks('swordCounter',gear)===3?.45:1),events,'sword',stats,0,true,false) || message;
+      message=hit(run,foe,attack*stats.swordCounter,events,'sword',stats,0,true,false) || message;
       events[first].text='反擊 '+events[first].text;
     }
   }
@@ -3616,7 +3622,9 @@ function cast(run, gear, events, id, automatic = false, sacrifice = false) {
   if(automatic&&!ability.chain&&run.classId==='mage'&&ability.type==='commonAttack'&&id!=='vampiricTouch'&&
     equippedSkillStacks('mend',gear)&&run.mp-mana<abilities.mend.mana)return '';
   const potency=sacrifice?sacrificeMultipliers[rank]:equippedSkillPotency(id,gear,run.mastery);
-  const strength=skillStrength[stacks]*potency;
+  const strength=sacrifice&&id==='daylight'
+    ? sacrificeDaylightHeal[rank]/ability.heal
+    : skillStrength[stacks]*potency;
   const attackBoost=talentSpellPower(run)*(1+(run.potionEffects?.spellPower??0));
   const markCast=first=>{
     const hit=events.slice(first).find(event=>event.target&&event.target!==run);
@@ -3627,10 +3635,13 @@ function cast(run, gear, events, id, automatic = false, sacrifice = false) {
   if(ability.type==='elfVolley'){
     const stats=run.stats;
     if(!stats?.projectile)return '';
-    const foe=target(run,stats.range);
+    let foe=target(run,stats.range);
     if(!foe)return '';
-    for(let arrow=0;arrow<3&&foe.hp>0;arrow++){
+    for(let arrow=0;arrow<3&&foe;arrow++){
+      const first=events.length;
       hit(run,foe,rangedPower(run,foe,stats)*potency,events,'arrow',arrow?{...stats,stunChance:0}:stats);
+      events[first].volleyArrow=arrow;
+      if(foe.hp<=0)foe=target(run,stats.range);
     }
     run.mp-=mana;
     run.cooldowns[castId]=ability.delay;
@@ -3639,7 +3650,7 @@ function cast(run, gear, events, id, automatic = false, sacrifice = false) {
   }
   if (commonSpells.includes(id)||ability.type==='commonAttack') {
     if (automatic && ability.type==='commonBuff') {
-      if (commonSpellActive(run,id)) return '';
+      if (commonSpellActive(run,castId)) return '';
       if (id==='daylight' ? !filters?.hp?.enabled&&run.hp>run.stats.maxHp*.7 : id==='teleport' ? Boolean(target(run,2)) : !target(run,3)) return '';
     }
     const message=castCommonSpell(run,gear,events,id,ability,strength,potency,mana,attackBoost,automatic,castId,stacks);
@@ -4377,7 +4388,7 @@ class PixelWorld {
   }
   effect(event, time) {
     const { ctx } = this;
-    const age = time-event.at-(this.reduceMotion?0:(event.jump??0)*.075);
+    const age = time-event.at-(this.reduceMotion?0:(event.jump??event.volleyArrow??0)*.075);
     if (age<0) return;
     const delay = this.flight(event);
     const x = event.x*16+8, y = event.y*16+4;
@@ -4440,7 +4451,7 @@ class PixelWorld {
     ctx.globalAlpha = Math.max(0,Math.min(1,(.72-age)*4));
     ctx.font = event.crit ? 'bold 12px monospace' : 'bold 9px monospace';
     const text = event.magicImpact ? '✦ '+event.text : event.crit ? event.text+'!' : event.text;
-    const tx = Math.round(x+(event.offhandStrike ? 12 : 0)-ctx.measureText(text).width/2), ty = Math.round(y-6-impact*19);
+    const tx = Math.round(x+(event.offhandStrike?12:event.volleyArrow==null?0:(event.volleyArrow-1)*11)-ctx.measureText(text).width/2), ty = Math.round(y-6-impact*19);
     ctx.strokeStyle = '#171019'; ctx.lineWidth = 2; ctx.strokeText(text,tx,ty);
     ctx.fillStyle = event.color; ctx.fillText(text,tx,ty);
     ctx.globalAlpha = 1;
@@ -5965,23 +5976,8 @@ function visibleSkillDetail(id,ability,stacks,stats){
   const number=value=>Number(value.toFixed(2));
   const percent=value=>number(100*value)+'%';
   const duration='持續 '+ability.duration+' 回合。';
-  const rangedNote='。使用弓弩時，攻擊力降低 4%。';
-  if(ability.type==='commonAttack'){
-    const scale=ability.scale==null?strength:ability.scale*potency;
-    const form=(run?.form??equippedFormBonus());
-    const formPower=form?.stat==='直接法術傷害'?form.power:0;
-    const power=(ability.damage+stats.spell)*(1+formPower+(stats.collection?.spellDamage??0))*scale*(id==='fireball' ? .94 : 1);
-    const talent=stats.classTalent??{};
-    const single=power*(1+(talent.spell??0)+(talent.single??0));
-    const area=power*(1+(talent.spell??0)+(talent.area??0));
-    const multiple=ability.radius||ability.chain;
-    let detail=ability.detail+' 單目標基礎傷害 '+number(single)+' 點';
-    if(multiple&&number(area)!==number(single))detail+='，多目標基礎傷害 '+number(area)+' 點';
-    detail+='（扣防、暴擊前）。';
-    if(stats.enhancementSpellDamage)detail+=' 首個目標另加 '+number(stats.enhancementSpellDamage)+' 點法杖強化傷害。';
-    if(id==='vampiricTouch')detail+=' 目前吸血 '+percent([0,.32,.43,.52][stacks])+'，最多 '+Math.floor(stats.maxHp*.12)+' 點。';
-    return detail;
-  }
+  const rangedNote=stats.earth?'。':'。使用弓弩時，攻擊力降低 4%。';
+  if(ability.type==='commonAttack')return ability.detail;
   switch(id){
     case 'daylight':
       return '每 '+ability.healEvery+' 回合回復 '+Math.ceil(ability.heal*strength)+' 點生命，'+duration;
@@ -5999,10 +5995,10 @@ function visibleSkillDetail(id,ability,stacks,stats){
         return '每秒累積回復 '+number(stats.maxHp*rate)+' 點生命（最大生命的 '+percent(rate)+'）'+rangedNote;
       }
       const heal=id==='elfWater'?stats.maxHp*.13+stats.spell*.40:18+stats.spell*1.5;
-      return '回復最多 '+Math.round(heal*strength*healTalent)+' 點生命。'+(id==='elfWater'?' 使用弓弩時，攻擊力降低 4%。':'');
+      return '回復最多 '+Math.round(heal*strength*healTalent)+' 點生命。'+(id==='elfWater'&&!stats.earth?' 使用弓弩時，攻擊力降低 4%。':'');
     }
     case 'tripleShot':
-      return '弓弩限定，瞬發 3 次普攻，每箭可暴擊。疊層不改變箭數或每箭傷害。';
+      return ability.detail;
     case 'thornArmor':
       return '貼身受擊且扣血時，至少反傷 1 點。反傷為當時護甲的 '+percent(stats.reflectRatio)+'，以面板護甲估算為 '+Math.max(1,Math.round(stats.armor*stats.reflectRatio))+' 點。';
     case 'holyBarrier':
@@ -6013,7 +6009,7 @@ function visibleSkillDetail(id,ability,stacks,stats){
       const preview={classId:save.classId,stats,mp:stats.maxMp,x:0,y:0,cells:new Set()};
       startMageFloor(preview);
       const [summon]=preview.summons;
-      return '每層召喚 '+preview.summons.length+' 隻'+summon.name+'，每隻 '+summon.maxHp+' 生命、'+summon.attack+' 攻擊，攻擊間隔 '+number(summon.cadence)+' 回合。可用法力上限 '+number(usableMana(stats))+'。';
+      return '每層召喚 '+preview.summons.length+' 隻'+summon.name+'，並降低可用法力上限。';
     }
     case 'impactStun':
       return '普攻額外增加 '+percent(ability.chance*strength)+' 暈眩機率，合計 '+percent(stats.stunChance)+'。';
@@ -6030,8 +6026,7 @@ function visibleSkillDetail(id,ability,stacks,stats){
     }
     case 'elfFire': {
       const melee=[0,.15,.30,.55][stacks]*potency;
-      const dual=stats.offhandAttack?'目前副手以 '+number(stats.offhandAttack)+' 攻擊力計算，扣護甲後乘 '+percent(.5+(stats.classTalent?.offhand??0))+'。':'';
-      return '近戰攻擊力 +'+percent(melee)+'。'+(stacks===3?'可雙持單手近戰武器。'+dual+'雙持擊殺回復 '+percent(.02*potency)+' 最大生命，每 3 秒最多一次。':'');
+      return '近戰攻擊力 +'+percent(melee)+'。'+(stacks===3?'可雙持單手近戰武器。副手命中回復 1.5% 最大生命，雙持擊殺回復 '+percent(.02*potency)+'，兩種回血各有 3 秒冷卻。':'');
     }
     case 'elfEarth':
       return '魔防 +'+number(stacks*potency)+'。被至少兩隻怪貼身時，傷害減少 '+percent([0,.02,.04,.07][stacks]*potency)+'。';
@@ -6091,8 +6086,15 @@ function renderSpells() {
       const rank=sacrificeRank(save.sacrifices[id]);
       const ability=sacrificeAbility(id);
       const row=element('section',null,'spell-row');
+      const effect=id==='daylight'
+        ? '每 '+ability.healEvery+' 回合回復 '+sacrificeDaylightHeal[rank]+' 點生命，持續 '+ability.duration+' 回合。'
+        : id==='teleport'?'短時間加快戰鬥走位。'
+        : id==='holyWeapon'?'短時間提高武器傷害，對不死系額外加成。'
+        : id==='protection'?'短時間提高護甲。'
+        : ability.detail;
       row.append(skillHeading(id,ability.name,'獻祭 '+rank+' 階 · '+(id===selectedSacrifice()?'已裝配':'未裝配'),0),
-        element('p','強度 '+Math.round(sacrificeMultipliers[rank]*100)+'% · 耗魔 '+discountedMana(ability,items[save.gear.weapon])+' · 冷卻 '+ability.delay+' 回合'));
+        element('p',effect),
+        element('small','耗魔 '+knightHealingMana(save.classId,id,discountedMana(ability,items[save.gear.weapon]))+' · 冷卻 '+ability.delay+' 回合'));
       const conflict=equippedSkillStacks(id,save.gear)>0;
       if(conflict)row.append(element('small','身上已有同系技能'));
       if(id===selectedSacrifice()){
@@ -6134,7 +6136,7 @@ function renderSpells() {
     const maxed=progress.level>=maxMasteryLevel;
     const training=Math.round(masteryMultiplier(save.mastery,id)*100);
     row.append(skillHeading(id,ability.name,'熟練 '+progress.level,stacks),
-      element('p',visibleSkillDetail(id,ability,stacks,stats)+' 耗魔 '+discountedMana(ability,items[save.gear.weapon])+'，基礎冷卻 '+ability.delay+' 回合。'),
+      element('p',visibleSkillDetail(id,ability,stacks,stats)+' 耗魔 '+knightHealingMana(save.classId,id,discountedMana(ability,items[save.gear.weapon]))+'，基礎冷卻 '+ability.delay+' 回合。'),
       element('small',`目前技能強度 ${Number((equippedSkillPotency(id,save.gear,save.mastery)*100).toFixed(1))}% · 熟練倍率 ${training}%`),
       element('p',maxed?'熟練度已滿':'熟練度 '+progress.xp+' / '+masteryGoal(progress.level)));
     const actions=element('div',null,'actions');
@@ -7756,7 +7758,7 @@ function frame(now) {
     if (message) log(message);
     checkFloor();
   }
-  events = events.filter(event => now/1000-event.at < (event.style==='loot' ? (event.duration??1.55) : .7+(event.jump??0)*.075));
+  events = events.filter(event => now/1000-event.at < (event.style==='loot' ? (event.duration??1.55) : .7+(event.jump??event.volleyArrow??0)*.075));
   world.draw(run,events,now/1000,save.classId,activeHeroSprite());
   requestAnimationFrame(frame);
 }
