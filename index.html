@@ -709,13 +709,13 @@ body[data-phase="camp"] #character-dialog.game-drawer{bottom:var(--dock-height)}
  #character-dialog .doll-sheet{width:min(100%,325px,max(100px,calc((100cqh - 193px) * 257 / 336)))}
 }
 .doll-combat-stats{
- position:absolute;left:6%;top:73%;width:37%;margin:0;
- display:grid;grid-template-rows:repeat(3,1fr);height:18%;
+ position:absolute;left:6%;top:72%;width:37%;margin:0;
+ display:grid;grid-template-rows:repeat(6,minmax(0,1fr));height:25%;
  color:#ecdfbe;font-size:clamp(8px,2.65vw,12px);font-weight:700;line-height:1.2;
  text-shadow:1px 0 #151216,-1px 0 #151216,0 1px #151216,0 -1px #151216;
 }
-.doll-combat-stats>div{display:grid;grid-template-columns:1fr auto;align-items:center}
-.doll-combat-stats dt,.doll-combat-stats dd{margin:0}
+.doll-combat-stats>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px}
+.doll-combat-stats dt,.doll-combat-stats dd{margin:0;white-space:nowrap}
 .doll-combat-stats dd{color:#edf0de;font-variant-numeric:tabular-nums}
 .character-doll-content{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,1fr);align-items:start;gap:8px}
 .character-doll-content>.doll-panel{width:100%;margin-inline:auto}
@@ -2949,6 +2949,11 @@ function petPassiveRate(pet){
   const rank=pet?.level>=petLevelCap?2:pet?.level>=15?1:0;
   return petPassiveRates[pet?.kind]?.[rank]??0;
 }
+function directSpellIntelligencePenalty(int,classId){
+  const points=Math.max(int-40,0);
+  const growth=classId==='mage'?3:2;
+  return growth*(Math.min(points,40)*.4+Math.max(points-40,0)*.55);
+}
 function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet) {
   const role=characterClasses[classId]??characterClasses.knight;
   const isMage=classId==='mage',isElf=classId==='elf';
@@ -3001,6 +3006,7 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet) {
   const critCap=isElf&&(projectile?wind===3:fire===3)?.55:.40;
   return {
     ...bonus,...talented,classTalent,collection,
+    directSpell:bonus.spell-directSpellIntelligencePenalty(int,classId),
     petManaRegen:pet?.kind==='rabbit'?petRate:0,
     armor:bonus.armor*(1+(collection?.armor??0)),
     maxHp:Math.round(talented.maxHp*role.hp*(1+(classTalent.hp??0))*(1+(collection?.health??0))*(1+wolfBonus)*100)/100,
@@ -3832,10 +3838,10 @@ function castCommonSpell(run,gear,events,id,ability,strength,potency,mana,attack
   if (ability.type==='commonAttack') {
     const targets=spellTargets(run,ability,automatic);
     if(!targets.length)return '';
-    const {spell,maxHp,enhancementSpellDamage,classTalent}=run.stats ?? characterStats(gear);
+    const {spell,directSpell,maxHp,enhancementSpellDamage,classTalent}=run.stats ?? characterStats(gear);
     const pattern=targets.length>1?classTalent?.area:classTalent?.single;
     const formPower=run.form?.stat==='直接法術傷害'?run.form.power:0;
-    const power=(ability.damage+spell)*(1+formPower+(run.stats?.collection?.spellDamage??0))*(ability.scale==null?strength:ability.scale*potency)*attackBoost*(id==='fireball' ? .94 : 1)*
+    const power=(ability.damage+(directSpell??spell))*(1+formPower+(run.stats?.collection?.spellDamage??0))*(ability.scale==null?strength:ability.scale*potency)*attackBoost*(id==='fireball' ? .94 : 1)*
       (1+(classTalent?.spell??0)+(pattern??0));
     let previous=run;
     for(const [index,foe] of targets.entries()){
@@ -7937,7 +7943,7 @@ function render() {
   }));
   byId('world-label').hidden=combat;
   byId('world-label').textContent = phase === 'combat' ? '自動探索' : phase === 'cleared' ? '樓層已清除' : phase === 'result' ? result.title : '安全區域';
-  const stats = run?.stats ?? characterStats(save.gear,save.attrs,selectedTalents(),save.classId,save.mastery);
+  const stats = run?.stats ?? characterStats(save.gear,save.attrs,selectedTalents(),save.classId,save.mastery,activeHuntingPet());
   const lootIndicator = byId('loot-indicator');
   lootIndicator.hidden = phase !== 'cleared' || !run.pending.length;
   lootIndicator.textContent = lootIndicator.hidden ? '' : run.pending.length;
@@ -7960,7 +7966,12 @@ function render() {
   }
   renderDoll();
   byId('stats').replaceChildren(...[
-    ['攻擊',Math.round(stats.attack)],['射程',stats.range],['暴擊',Math.round(stats.crit*100)+'%'],
+    ['攻擊',Math.round(stats.attack)],
+    ['魔法傷害',Math.round(stats.directSpell??stats.spell)],
+    ['射程',stats.range],
+    ['暴擊',Number((stats.crit*100).toFixed(1))+'%'],
+    ['暴擊傷害',Number((stats.critMultiplier*100).toFixed(1))+'%'],
+    ['閃避',Number((stats.dodge*100).toFixed(1))+'%'],
   ].map(([name,value])=>{
     const row=element('div');
     row.append(element('dt',name),element('dd',String(value)));
