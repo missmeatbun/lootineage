@@ -1388,7 +1388,14 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 <style>.pet-supply-reward{display:flex;align-items:center;gap:5px}.pet-supply-reward .pet-supply-icon{width:20px;height:20px;flex:none}</style>
 <style>
 .supply-stone-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;margin-bottom:4px}
-.skill-workshop-tabs,.skill-stone-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#artisan-dialog[open]{display:flex;flex-direction:column;overflow:hidden}
+#artisan-dialog>.dialog-heading,#artisan-workshop-tabs{flex:none}
+#artisan-workshop-tabs{padding:6px 10px}
+#artisan-services{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.skill-workshop-tabs,.skill-stone-comparison{display:grid;gap:6px}
+.skill-workshop-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.skill-workshop-tabs button{min-width:0;padding-inline:3px;font-size:clamp(11px,3.1vw,14px);white-space:nowrap}
+.skill-stone-comparison{grid-template-columns:repeat(2,minmax(0,1fr))}
 .skill-workshop-stock{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:5px;max-height:210px;overflow:auto}
 .skill-workshop-stock button{min-width:0;padding:3px;text-align:left}
 .skill-workshop-stock button[aria-pressed="true"]{outline:1px solid #e5c983;outline-offset:-2px}
@@ -6461,6 +6468,7 @@ function extractSkillStone(entry){
   const stones={...save.skillStones,[key]:(save.skillStones[key]??0)+1};
   if(!commitSkillWorkshop(entry,entry.id.split('@')[0]+'@none',stones,save.transferStones-1,save.gold))return false;
   workshopTab='inlay';
+  selectedWorkshopEquipment=null;
   selectedWorkshopStone=key;
   log('已萃取'+rarities[quality].name+'「'+stoneSkill(skill).name+'」技能石，已放入背包。');
   render();
@@ -6478,26 +6486,44 @@ function inlaySkillStone(entry,key){
   if(--stones[key]===0)delete stones[key];
   const replacement=entry.id.split('@')[0]+'@'+key;
   if(!commitSkillWorkshop(entry,replacement,stones,save.transferStones,save.gold-fee))return false;
+  selectedWorkshopEquipment=null;
   log('已鑲嵌'+rarities[stone.quality].name+'「'+stoneSkill(stone.skill).name+'」。');
   render();
   return true;
 }
-let workshopTab='extract',selectedWorkshopStone='';
-function renderSkillWorkshop(board){
-  const row=element('section',null,'camp-option skill-transfer-card skill-workshop');
-  const tabs=element('div',null,'skill-workshop-tabs');
-  for(const [id,label] of [['extract','萃取技能'],['inlay','鑲嵌技能']]){
+let workshopTab='extract',selectedWorkshopStone='',selectedWorkshopEquipment=null;
+function renderWorkshopTabs(){
+  const tabs=byId('artisan-workshop-tabs');
+  tabs.replaceChildren();
+  for(const [id,label] of [['enhance','裝備強化'],['extract','萃取技能'],['inlay','鑲嵌技能']]){
     const control=button(label,'',workshopTab===id);
     control.setAttribute('aria-pressed',String(workshopTab===id));
-    control.onclick=()=>{workshopTab=id;renderArtisan();};
+    control.onclick=()=>{
+      if(workshopTab===id)return;
+      workshopTab=id;
+      selectedWorkshopEquipment=null;
+      renderArtisan();
+      byId('artisan-services').scrollTop=0;
+    };
     tabs.append(control);
   }
+}
+function renderSkillWorkshop(board){
+  const row=element('section',null,'camp-option skill-transfer-card skill-workshop');
   const entries=equipmentTransferEntries();
   const select=element('select');
   const preview=element('div',null,'skill-stone-comparison');
   const action=button('','',true);
   action.disabled=true;
-  row.append(tabs);
+  const restoreSelection=()=>{
+    if(selectedWorkshopEquipment?.classId!==save.classId)return;
+    const index=entries.findIndex(entry=>entry.position===selectedWorkshopEquipment.position&&entry.id===selectedWorkshopEquipment.id);
+    if(index>=0&&[...select.options].some(option=>option.value===String(index)))select.value=String(index);
+  };
+  const rememberSelection=()=>{
+    const entry=select.value===''?null:entries[Number(select.value)];
+    selectedWorkshopEquipment=entry?{...entry,classId:save.classId}:null;
+  };
   if(workshopTab==='extract'){
     select.setAttribute('aria-label','選擇萃取裝備');
     select.append(workshopOption('選擇帶技能的裝備'));
@@ -6513,9 +6539,10 @@ function renderSkillWorkshop(board){
       action.textContent='萃取 · 1 顆轉移石';
       action.disabled=!entry||save.transferStones<1||phase!=='camp';
     };
-    select.onchange=renderChoice;
-    action.onclick=()=>extractSkillStone(entries[Number(select.value)]);
+    select.onchange=()=>{rememberSelection();renderChoice();};
+    action.onclick=()=>{if(select.value!=='')extractSkillStone(entries[Number(select.value)]);};
     row.append(element('small','持有 '+save.transferStones+' 顆技能轉移石'),select,preview,action);
+    restoreSelection();
     renderChoice();
   }else{
     const keys=Object.keys(save.skillStones).filter(key=>save.skillStones[key]>0);
@@ -6559,17 +6586,20 @@ function renderSkillWorkshop(board){
       control.dataset.stone=stockKey;
       control.setAttribute('aria-pressed','false');
       control.append(stonePreview(skill,quality,save.skillStones[stockKey]));
-      control.onclick=()=>chooseStone(stockKey);
+      control.onclick=()=>{selectedWorkshopEquipment=null;chooseStone(stockKey);};
       inventory.append(control);
     }
     if(!keys.length)inventory.append(element('p','尚無技能石。','empty'));
     select.disabled=true;
     select.append(workshopOption('先選擇技能石'));
-    select.onchange=renderChoice;
-    action.onclick=()=>inlaySkillStone(entries[Number(select.value)],key);
+    select.onchange=()=>{rememberSelection();renderChoice();};
+    action.onclick=()=>{if(select.value!=='')inlaySkillStone(entries[Number(select.value)],key);};
     row.append(funds,inventory,select,preview,action);
-    if(keys.includes(selectedWorkshopStone))chooseStone(selectedWorkshopStone);
-    else renderChoice();
+    if(keys.includes(selectedWorkshopStone)){
+      chooseStone(selectedWorkshopStone);
+      restoreSelection();
+    }
+    renderChoice();
   }
   board.append(row);
 }
@@ -6720,10 +6750,7 @@ function claimBoardTask(id) {
   render();
 }
 
-function renderArtisan() {
-  const body=byId('artisan-services');
-  body.replaceChildren();
-  renderSkillWorkshop(body);
+function renderArtisanEnhancement(board){
   const section=element('div',null,'camp-option skill-transfer-card');
   section.append(element('strong','裝備強化'));
   const picker=element('select');
@@ -6746,8 +6773,17 @@ function renderArtisan() {
     if(phase==='camp'&&entry)openEnhancement(typeof entry.position==='number'?'bag':'gear',entry.position);
   });
   section.append(picker,upgrade);
-  body.append(section);
-  renderLightArrowTransfer(body);
+  board.append(section);
+}
+function renderArtisan(){
+  const content=document.createDocumentFragment();
+  renderWorkshopTabs();
+  if(workshopTab==='enhance')renderArtisanEnhancement(content);
+  else{
+    renderSkillWorkshop(content);
+    if(workshopTab==='extract')renderLightArrowTransfer(content);
+  }
+  byId('artisan-services').replaceChildren(content);
 }
 
 function addArtisan() {
@@ -6768,7 +6804,9 @@ function addArtisan() {
   heading.append(title,close);
   const body=element('div',null,'character-body');
   body.id='artisan-services';
-  dialog.append(heading,body);
+  const tabs=element('div',null,'skill-workshop-tabs');
+  tabs.id='artisan-workshop-tabs';
+  dialog.append(heading,tabs,body);
   document.body.append(dialog);
 }
 
@@ -7505,6 +7543,7 @@ function renderSupplyBag() {
       inlay.onclick=()=>{
         workshopTab='inlay';
         selectedWorkshopStone=key;
+        selectedWorkshopEquipment=null;
         byId('supply-dialog').close();
         renderArtisan();
         openDrawer('artisan-dialog',document.querySelector('[data-action="open-artisan"]'));
