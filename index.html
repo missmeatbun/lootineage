@@ -2932,7 +2932,7 @@ function wornItems(gear) {
 const skillStrength=[0,1,1.5,1.75];
 const oneHandMelee=item=>item?.slot==='weapon'&&!item.twoHanded&&(item.range<=1||item.reach===true);
 function canDualWield(gear,classId,id) {
-  return classId==='elf'&&equippedSkillStacks('elfFire',gear)===3&&oneHandMelee(items[gear.weapon])&&
+  return classId==='elf'&&wornItems(gear).filter(item=>item.ability==='elfFire'||item.passive==='elfFire').length>=3&&oneHandMelee(items[gear.weapon])&&
     oneHandMelee(items[id])&&canEquipItem(items[id],classId);
 }
 function validOffhand(gear,classId) {
@@ -2940,11 +2940,16 @@ function validOffhand(gear,classId) {
   return !id||(!items[gear.weapon]?.twoHanded&&(items[id]?.slot==='offhand'||canDualWield(gear,classId,id)));
 }
 
+function wornSkillItems(gear) {
+  const equipped=wornItems(gear);
+  if(canDualWield(gear,'elf',gear.offhand))equipped.push(items[gear.offhand]);
+  return equipped;
+}
 function equippedSkillItems(id,gear) {
   const weapon=items[gear.weapon];
   if(id==='shieldDefense'&&(weapon?.twoHanded||!items[gear.offhand]?.shield))return [];
   if(id==='swordCounter'&&!['greatsword','relic'].includes(equipmentFamily(gear.weapon)))return [];
-  return wornItems(gear).filter(item=>item.passive===id||item.ability===id);
+  return wornSkillItems(gear).filter(item=>item.passive===id||item.ability===id);
 }
 function equippedSkillStacks(id,gear) {
   return Math.min(equippedSkillItems(id,gear).length,3);
@@ -3044,7 +3049,7 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet) {
   };
 }
 function equippedAbilities(gear,classId) {
-  return [...new Set(wornItems(gear).map(item=>item.ability).filter(id=>id&&(!classId||spellClassAllowed(abilities[id],classId))))];
+  return [...new Set(wornSkillItems(gear).map(item=>item.ability).filter(id=>id&&(!classId||spellClassAllowed(abilities[id],classId))))];
 }
 function activeSpell(gear,id,classId) {
   if(id==='mend'&&classId==='mage'&&equippedSkillStacks(id,gear)===3&&equippedSkillStacks('summoning',gear)===3)
