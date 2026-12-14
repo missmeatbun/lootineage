@@ -1396,12 +1396,20 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 .skill-workshop-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
 .skill-workshop-tabs button{min-width:0;padding-inline:3px;font-size:clamp(11px,3.1vw,14px);white-space:nowrap}
 .skill-stone-comparison{grid-template-columns:repeat(2,minmax(0,1fr))}
-.skill-workshop-stock{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:5px;max-height:210px;overflow:auto}
-.skill-workshop-stock button{min-width:0;padding:3px;text-align:left}
-.skill-workshop-stock button[aria-pressed="true"]{outline:1px solid #e5c983;outline-offset:-2px}
 .skill-stone-preview{display:flex;align-items:center;gap:5px;min-width:0;padding:3px;background:#242730;border:1px solid #81715d}
 .skill-stone-preview>div{min-width:0;overflow-wrap:anywhere}
 .skill-stone-preview small{display:block}
+.camp-option.skill-workshop-inlay{--stone-card-width:clamp(88px,27vw,104px);display:grid;grid-template-columns:minmax(0,1fr) var(--stone-card-width);gap:6px;align-items:start}
+.skill-workshop-inlay>small,.skill-workshop-inlay>.skill-stone-comparison,.skill-workshop-inlay>button{grid-column:1/-1}
+.skill-workshop-inlay select{width:100%;min-width:0}
+.skill-workshop-inlay>.skill-stone-stock-preview{min-width:0}
+.skill-workshop-inlay>.skill-stone-comparison{grid-template-columns:minmax(0,1fr) var(--stone-card-width)}
+.skill-workshop-inlay .skill-stone-preview{box-sizing:border-box;width:var(--stone-card-width);height:42px;display:grid;grid-template-columns:25px minmax(0,1fr);gap:3px;line-height:1.05}
+.skill-workshop-inlay .skill-stone-preview .skill-stone-art{width:25px;height:25px}
+.skill-workshop-inlay .skill-stone-name,.skill-workshop-inlay .skill-stone-preview small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}
+.skill-workshop-inlay>select{align-self:center}
+.skill-workshop-inlay .skill-inlay-target{display:grid;gap:4px;min-width:0;align-content:start}
+.skill-workshop-inlay .skill-inlay-target .skill-stone-preview{max-width:100%}
 .skill-stone-art{width:38px;height:38px;object-fit:contain;flex:none}
 .skill-stone-name.quality-common{color:#d7d4d0}.skill-stone-name.quality-forged{color:#7eb7ff}
 .skill-stone-name.quality-rare{color:#c19af9}.skill-stone-name.quality-epic{color:#edce77}.skill-stone-name.quality-relic{color:#ff8278}
@@ -6570,22 +6578,29 @@ function renderSkillWorkshop(board){
     renderChoice();
   }else{
     const keys=Object.keys(save.skillStones).filter(key=>save.skillStones[key]>0);
-    const inventory=element('div',null,'skill-workshop-stock');
+    const stoneSelect=element('select');
+    row.classList.add('skill-workshop-inlay');
+    const stockPreview=element('div',null,'skill-stone-stock-preview');
+    stoneSelect.setAttribute('aria-label','選擇技能石');
+    stoneSelect.append(workshopOption(keys.length?'選擇技能石':'尚未持有技能石'));
+    stoneSelect.disabled=!keys.length;
     const funds=element('small','持有 '+save.gold.toLocaleString('zh-TW')+' 金幣');
     select.setAttribute('aria-label','選擇鑲嵌裝備');
+    const target=element('div',null,'skill-inlay-target');
+    const currentPreview=element('div');
+    const resultPreview=element('div');
+    target.append(element('small','接收裝備'),select,currentPreview);
+    preview.append(target,resultPreview);
     let key='';
     const renderChoice=()=>{
       const entry=select.value===''?null:entries[Number(select.value)];
       const item=entry?items[entry.id]:null;
       const stone=key?readSkillStone(key):null;
       const current=itemSkill(item);
-      preview.replaceChildren();
-      if(item&&stone){
-        const before=element('div'),after=element('div');
-        before.append(element('small','目前技能'),current?stonePreview(current,skillQuality(item)):element('p','空槽'));
-        after.append(element('small','鑲嵌後'),stonePreview(stone.skill,stone.quality));
-        preview.append(before,after);
-      }
+      currentPreview.replaceChildren();
+      resultPreview.replaceChildren();
+      if(current)currentPreview.append(element('small','目前技能'),stonePreview(current,skillQuality(item)));
+      if(item&&stone)resultPreview.append(element('small','鑲嵌後'),stonePreview(stone.skill,stone.quality));
       const fee=item?skillTransferFee(item):null;
       action.textContent=(current?'覆蓋技能':'鑲嵌技能')+(fee===null?'':' · '+fee.toLocaleString('zh-TW')+' 金幣');
       action.disabled=!item||!stone||save.gold<fee||phase!=='camp';
@@ -6593,32 +6608,33 @@ function renderSkillWorkshop(board){
     const chooseStone=nextKey=>{
       key=nextKey;
       selectedWorkshopStone=key;
-      for(const control of inventory.querySelectorAll('button'))control.setAttribute('aria-pressed',String(control.dataset.stone===key));
-      const stone=readSkillStone(key);
+      stoneSelect.value=key;
+      const stone=key?readSkillStone(key):null;
+      stockPreview.replaceChildren();
+      if(stone)stockPreview.append(stonePreview(stone.skill,stone.quality,save.skillStones[key]));
       select.replaceChildren(workshopOption('選擇接收技能的裝備'));
       entries.forEach((entry,index)=>{
         const item=items[entry.id];
-        if(!canInlaySkill(item,entry.id,stone.skill)||(itemSkill(item)===stone.skill&&skillQuality(item)===stone.quality))return;
+        if(!stone||!canInlaySkill(item,entry.id,stone.skill)||(itemSkill(item)===stone.skill&&skillQuality(item)===stone.quality))return;
         select.append(workshopOption(entry.label+' · '+item.name,String(index)));
       });
       select.disabled=select.options.length===1;
+      if(select.disabled)select.options[0].textContent=stone?'沒有相容的接收裝備':'先選擇技能石';
       renderChoice();
     };
     for(const stockKey of keys){
       const {skill,quality}=readSkillStone(stockKey);
-      const control=button('','');
-      control.dataset.stone=stockKey;
-      control.setAttribute('aria-pressed','false');
-      control.append(stonePreview(skill,quality,save.skillStones[stockKey]));
-      control.onclick=()=>{selectedWorkshopEquipment=null;chooseStone(stockKey);};
-      inventory.append(control);
+      stoneSelect.append(workshopOption(rarities[quality].name+' · '+stoneSkill(skill).name+' ×'+save.skillStones[stockKey],stockKey));
     }
-    if(!keys.length)inventory.append(element('p','尚無技能石。','empty'));
+    stoneSelect.onchange=()=>{
+      selectedWorkshopEquipment=null;
+      chooseStone(stoneSelect.value);
+    };
     select.disabled=true;
     select.append(workshopOption('先選擇技能石'));
     select.onchange=()=>{rememberSelection();renderChoice();};
     action.onclick=()=>{if(select.value!=='')inlaySkillStone(entries[Number(select.value)],key);};
-    row.append(funds,inventory,select,preview,action);
+    row.append(funds,stoneSelect,stockPreview,preview,action);
     if(keys.includes(selectedWorkshopStone)){
       chooseStone(selectedWorkshopStone);
       restoreSelection();
