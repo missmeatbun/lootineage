@@ -6290,9 +6290,9 @@ function updateMeters() {
     byId(id).setAttribute('aria-label', id === 'hp' ? '生命' : '法力');
   }
   const experiencePercent=save.level>=maxCharacterLevel?100:Math.min(100,100*save.xp/xpGoal(save.level));
-  byId('doll-level').textContent=`等級 ${save.level}　經驗 ${experiencePercent.toFixed(2)}%`;
+  byId('doll-level').textContent=`等級 ${save.level}　經驗 ${Math.floor(experiencePercent)}%`;
   byId('doll-armor').textContent=Math.round(effectiveArmor(run,stats.armor));
-  byId('doll-mr').textContent=stats.magicArmor;
+  byId('doll-mr').textContent=Math.round(stats.magicArmor);
   for(const id of Object.keys(attributes))byId('doll-'+id).textContent=save.attrs[id];
   if (phase === 'combat') {
     const busy=Boolean(run.lootRevealUntil);
@@ -7994,10 +7994,10 @@ function render() {
   byId('stats').replaceChildren(...[
     ['攻擊',Math.round(stats.attack)],
     ['魔法傷害',Math.round(stats.directSpell??stats.spell)],
-    ['射程',stats.range],
-    ['暴擊',Number((stats.crit*100).toFixed(1))+'%'],
-    ['暴擊傷害',Number((stats.critMultiplier*100).toFixed(1))+'%'],
-    ['閃避',Number((stats.dodge*100).toFixed(1))+'%'],
+    ['射程',Math.round(stats.range)],
+    ['暴擊',Math.round(stats.crit*100)+'%'],
+    ['暴擊傷害',Math.round(stats.critMultiplier*100)+'%'],
+    ['閃避',Math.round(stats.dodge*100)+'%'],
   ].map(([name,value])=>{
     const row=element('div');
     row.append(element('dt',name),element('dd',String(value)));
