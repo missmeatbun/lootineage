@@ -4172,21 +4172,39 @@ function fits(bag,id,x,y,rotated,ignore=-1,bagWidth=rules.bagWidth,bagHeight=rul
 function occupiedSpace(bag) {
   return bag.reduce((sum,{id})=>sum+shapeCells(id).length,0);
 }
-function packPending(run) {
-  const bagWidth=run.bagWidth??rules.bagWidth;
-  const packed = new Set();
+function lootBagPlacement(bag,entry,columns,rows){
+  for(const rotated of bagRotations(entry.id,entry.rotated)){
+    const [width,height]=footprint(entry.id,rotated);
+    for(let y=0;y+height<=rows;y++)for(let x=0;x+width<=columns;x++){
+      if(fits(bag,entry.id,x,y,rotated,-1,columns,rows))return {...entry,x,y,rotated};
+    }
+  }
+  return null;
+}
+function petLootPlacement(run,entry){
+  if(!run.huntingPet||!entry||items[entry.id].slot==='scroll')return null;
+  const {columns,rows}=huntingPetBagSize(run.huntingPet);
+  return lootBagPlacement(run.huntingPetBag??[],entry,columns,rows);
+}
+function expeditionLootPlacement(run,entry){
+  return lootBagPlacement(run.bag,entry,run.bagWidth??rules.bagWidth,rules.bagHeight);
+}
+function packPending(run){
+  const packed=new Set();
   const ordered=run.pending.map((item,index)=>({item,index})).sort((a,b)=>
     rarities[items[b.item.id].quality??'common'].bonus-rarities[items[a.item.id].quality??'common'].bonus);
-  for(const {item,index} of ordered) {
-    const {id,floor}=item;
-    let entry;
-    for(const rotated of bagRotations(id,item.rotated)) {
-      for(let y=0;y<rules.bagHeight && !entry;y++) for(let x=0;x<bagWidth && !entry;x++) {
-        if(fits(run.bag,id,x,y,rotated,-1,bagWidth)) entry={id,x,y,rotated,floor};
-      }
-      if(entry) break;
+  for(const {item,index} of ordered){
+    const expedition=expeditionLootPlacement(run,item);
+    if(expedition){
+      run.bag.push(expedition);
+      packed.add(index);
+      continue;
     }
-    if(entry){run.bag.push(entry);packed.add(index);}
+    const pet=petLootPlacement(run,item);
+    if(pet){
+      (run.huntingPetBag??=[]).push(pet);
+      packed.add(index);
+    }
   }
   run.pending=run.pending.filter((_,index)=>!packed.has(index));
 }
@@ -7804,17 +7822,6 @@ function renderRoutes() {
   renderExpeditionPotions();
 }
 const floorStepSprites = ["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAPCAYAAADkmO9VAAABOElEQVR4nKWULXLDMBBGBQsNRRcKLhRduFAwtLBHCO0RDH2NwFBfJ0fYzq5+YzlpZwreKIrkp28lyw4RBWEAUWJkawFQIpJBRDYOAG1u+10dSOLqQAjhBMxgIQztMFbFurDTDvGncPqaSJeZs3kxJvHeW0XOexCMLJHSE6SwchEuWL/O0Wd0ayJb0mVZLGURkg1UbDJxk67bJvu+d+EwV4FJiLNQH2ROJno8HtYy5wV0sTNhgPC78Hr9ltvtNgnjmTC8KbmWy+kiWynZhMRvEr4p2faQc8pt2MOejho94YuSsR1Klq5rER5leBS+SDimVFR4v+/lVXmWzYcC0AUjlJowtn2jE/p7CPmUvUCIEox6pY79jCYBu6qhtPm/xUMXAnhxzv0bvcLgoX8cNOlfAbu3FU330b44P/Ss8qyELW3VAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAPCAYAAADkmO9VAAABnUlEQVR4nIWUK7PEIAyFK5GVWCQyEhsZicQikZW1lZX7u65cubZy5crcSXhMe7cztzNn+iB8nJDQCQAY3EkAHALp3TngAKhCRB13zo3Y8dwZgDz1wXmeVdaK7K2cdVWuytoqmQdt8UkASJljWm6V8rfGeCxMseh8XdCBAB1DIPY+fAkCckBiJGKiqEIkDgE1vREHOFxOQtZBCGydV8lK3oMCBRBT4lIKl6VwjJGD7CeEGqNzkY0xf4FV8tydUYycS+F93/n9PliudV05paRuoTttQO/8N7BDuzMBnC+B55wVKN3gz0B/47ADQwMu68LP5w9/Pp8KfFyBV4f/AWPdu8dDUn4Ph6kB4VSc6rCl7O+Aoe1hzrxtGx/HoS63feOUolZegP4ChDMwNNUgBVLUAkjaHbiuiy6kJ+fUOpeidGCvcHeIFEfar9dLgdI6RKRbog4HcGZ3BkpzB4wXISWmmDilzKUsCpYFsAFHUc5AsWqMHU1tbZM2eFVtYGAPnp334xzPs1VN06QpyznXn4O8yMc7GVODr7rGzLMZf5xfl08MfoBdTvgAAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAPCAYAAADkmO9VAAABjUlEQVR4nH2ULdurMAyGK5GVtZGRkbWVlZW1SOTk7CQSiUVOIvc3Jmcn9xNyrqR8w3vEc6VNspunpMwQEBMRSwwUNIpgysNmXXrW/LwPIXAKSddGi84xaqPfy3v2PpxER5FnAFAZRNJkTA3HVJ+UUsMpr1pqseYQS/QhsXOgjhWIKE6iiqboQ+Qgx4iJY8yTyl5qc68IyXNVWbbWsqENsDSEHbBpbvz5fPj3+/FzHDnlrPktdAcM3h+Aq0Nx9Hq9VG3b8ff75bbrTi53QAC8BIoLAfb9wI/Hg3Nd8/v95r7v/wTqUGT8/wOmlDnnmodhUId13SzAMuUDkHYOwxmYM4/jqO/xdruVwai79docgOKQFndH4PB8lnfXtny/39Xt4o4ugB6vhyIu5GgCkwnP6rrudLn3DhdgOk15vYcSy0N8CKu7SUhhCyS95YDzd4u6xlk0SfdY6gD6GxUgW+fYGFOujScqC2MuVVWiaqPrPuesGjKg/xyw0wyyttJGRMeIwKh1p5K81OcHldMB/wN4UgWoQq/NEgAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAPCAYAAADkmO9VAAAB6ElEQVR4nHWUIZDkIBBFkchILBLZEotEIrFIZGRsZOTI2JErV45deTJybGTkyH/VTZLJ7d6m6hfQwON3mkSRJRARuA0UpGXZPW4v/bbmHT/GIQSkkKSvjkljLKx1/8g5FsFRE110xGTeEbqug7UWqm3wiKkixHIqpqaUqyiXt3gs85f1znlxfAIdhZaea+I4kYcPATFGpJSQcpKWx94HmW/rAoxx4lLRAWCgoxPKh/CmmBJqrRjHEdM0YRgHlFLe0F2dsQ0YvBe7DDxaPtGHiJgyal/x9fXA8bxeL8z3GaVWOYzXEcU3UAqwOzyBvgFTyhiGQSD8bNsq7bo+0fe9zAcBhiuQ/uuQF+acJcV1XfF8LqdTBg/DL0D6xeEB7Ice83zD5+MD27YJ8PH4RN9XKZD/CaSfwKvDocf9Yz7TXpY/uN0mlPoujLsCvfOXKnup7gFMOWMc+R1uZ6rLsuB+v6OULF8IfQeSu1SZYT62CseEXArGacT3h98nOwynQ38FtrvHQO/jDkwIMSOlIneQ799tvkmqfABfJT7wuIe8V3dmT5kIWmto3UFr09QZGGPk23Tk4D0hxIAQvfQ5Zm0D8D6lNJRSYkxZ+TlYaK0keIjHXadhTAfnDJyzcNYKiMVxnm9m9P5XsvgLG8I0bFg6kQ8AAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABUAAAAPCAYAAAALWoRrAAABhklEQVR4nH2UobbDIAyGkZVILDIyMhaJRNZWVlbWVk5Wzu4R9jqzk3uE3JMAXWm7K/5DgfTrT0hqvEcOGFhGxKy6ht7v5qhzX6Sx9R0AjfGATERsZCMDiYliq/CPDjG+gBGQjTiQhRgHDrFvFEVp2Gm3H0RJRwpJgc5ZdW9Ijw5MlBgpMlLQsboIMTWqLrdYDAwY2DnPXdcxIbHRXFxBC3C93/n9fqtut/UADhu4QoVnEOgErS77YeDP58PTNPO6rgqO4riBxg1qbacsA3B2WqEp9TzPC/d9z/fHg1+v1xmKoYEKz+SSgSZP8iwvCkDAAhTHz+dzBw0/oI3T+NNp6ntelkXB4ziWnH6BcHQqk1/QYRwzaJp4nmd9llQcXW7QrkC/t1+hbTk9ytHz7d9OLi+Pr20HoAV8WaebQnFI2n3Q6CKnNQUybvJ57avc8845lbWtjDFsbeko1IuSwjW6cZSs73UVU4FbndYfSv563pBR+ljWvHcM4Ivczq0t8TlWSlP/bIj8B9pqE5hSZo4lAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABUAAAAPCAYAAAALWoRrAAAB7UlEQVR4nG2UIXPDMAyFDQsDTQ0NBUUNDQ1NAwcLQwsLA0sHAwP7FwYLSwsLC9/uyUmbdsudzo4sf3mS5bgQBEkSOIo0W30SwuZd7D0sZrHrnhgtJkSBqsJxgQ5vgfphCaIJSkuL6csnGwsLWKLAUYH3Hrl8QVN9s5QrMq30KLWiFM6bP6UCpWmBaDbrus7UO5UE74M5Q1T48EqFaplOyhmZVrLN6Yuips7ioyJGhXMOKgpnqS9QLvCdI1NKKaPWiv2wx/F4MOO89tXgjCHcxgXK/U6obgNdgZqypTsMA263G9aHc/r4sRXM2r+gES5GeUv/XWWPaZoMdrlecL/fbT6OR1Obc1kOKj+h5DmRv1CeLFXUvsd4GnG5/OB8nvF4NOjpNKL/6g2qH0pj3CqVD6W51ZOpnr5H3O+tBI/H4w26ph+2Sgls0PQX2leMY1M6zxNut6uBz+fzAs3/Q1+nn/6t6TzPraaXH1yvDTpN35YFL8N6ScI2fV657elzZGOzyVnTw+HwPCA+BA/DHqUU+7Cy8Z813W1r6hG5IOl5mlsw68oePbBP918GNJXarnNcLg2VSutTQjtzbG2329m1C8EjRtY8LhbMxzXGbPd03a716fOH4lsgFzjyQ/St0GYerVze1lt8i2Vr2p9NBL9XyUJQ/GndHQAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAPCAYAAADkmO9VAAABe0lEQVR4nJWUK5LDMAyGDQ0NTQ0FDU0FDQNDAwMDQwMXLjQtLOwVeoTCXqFH0I4k593t7II/UmTPF8lyZCIARYgEENUGoBgjxRBXWxVEgRBRbIy47qsy/AgAlLA5CX/Rfk9LMWXy3isQGJYyYW4/Q/MBlnJVQxCRjLXkrCXDZXLqvCglzEoc03jCTIhqOcZrvAfq3gCRjDFyDCaEN8AKYghnNk1fdL/fqev7Cs0L9A0wvAdWWNt29Hg86PV60TiOEuO1LRB2QHcA1lI5u5wbKqVQuVwqcJLYZ6BckyNQy+26np7PJ7Vtq8DpD8BTUzbA71Lk7OYMr7cbYd435gSEY1PSeobDMGrJpSjwel07LV1OB6AnA34uudllqFelkRJZDOyHYYFtBZDIGHvuMn9x/ur+LrLPcV7X33RV2l8bDngfRNY5cs6TW6wn5738ViyNq6xdxdltmpLEsVaD1hrx/yutNOlwkIkhE2SeGrix6mN9RxZWW32dOihn/gPKbfpqMf4DOQAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAPCAYAAADkmO9VAAABzUlEQVR4nHWUIXfsIBCFkZHIWOTIkVgkEolFIiNjV+YnPFu5srJ2ZeXK2pUrI+87M5BN2qY55+6wBD4uwxDDRGBiEHGLjsDMYMd77HIqhxCCRuawj+sy8mOtBfsA7+N3haPSifb+tgDDkDhkjxByW3GTj6ojPGxwedfHUZe4t8MAs21XOkdHsKPDqCI4Ry0VzPDeq9h77XNEGF0bq3NHB2MMjJB3oLQ9iL269j4gxoScM+pUMc0zSq2IKalbSdPmUgx0oDsBhh1WCubLjK+vO+T5+HhHrUWhMoZ+Ae0OdB0oq0quUs6Y5gnX6xXbc7/ftU/eyZgThwT3w6FsRbZUSsGyLHg+n1jXVYHi9HKZNQ3hDMia4AOQOzBG1Fp1i83Z5x9A/x1Ijk8dSv6macLj8VDQuj57XLEsF+SctMDpF3A8bpleOWwOC263m0Jl2xt4lhymqGXUgP78lB15rfoQE2LKyKXqAYijt7d/Crx93nShlNpNYf8jh+JIi5P8yz7pTWkHIxO1DmvRFMhBhRhagXNLl8gMFkO7KV7vstIPGgYDaweMo4VzI4hc16h9MkfGHOfIAZnXFyW0OmxfjXCIrR36/yAKPfZ2++pIO+E/lSAidOVWWmAAAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAPCAYAAADkmO9VAAABoUlEQVR4nH2UoZrDIAzHK5HIWiQyMjYSiay9R5jEVlZW1p6cnJzdI0zOTu4Rcl8S6Nru7sT/ozThRxICHQCwKgAHHziEwNTmQcagdv2uo/iIxCZrvKyrts6cAlMaVEjD+i1K6WujvW0VDdyHqBwFRgA1ACYVNlFiosyUso2U9R9Wv1VA7Lxn7z13MUaOERgpqyEC6ghIjCKBpiqyTcQGgOqrisjOVaDU6gNYYQKYpplfr9eq06mozaDiTwcg7IHv6CyqZVn4crlwKSOXUjjnYRNlhQqwpYx/ASlxSllh1+uVl++FyzjqP9qlbUC/AiMeUt4Db7cb3+93Pp/PlnIphzoegXgE4gqUlHPOnAeTwOd5thrC5mAU2LP37p8I66E8n0+t4zAM/Hg8eJymCtyfsgKdk7bZ1BAPh6KnPClU0pW0keizbWAX4bsPbTfQHa0fJX2TlMYgFkDQmxHtKkaobeOshnJlZAcnIXdOx6ZW7CbnXfXrPtT3vbSN7SyT3wB9v9fR3iRBKZCkJvqSWP1CgE/5oD7iS0B6p9vrQ7ru/Qr9AMU8+8pCCgwpAAAAAElFTkSuQmCC","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAPCAYAAADkmO9VAAAB6klEQVR4nIWULbDrIBCFIyOR2JVIJHYlEomNjIysjYyMvPbJysrayisrYyMjK8+bXeD2592Zx8wZaFi+HtiFznsPFXmQIRARuP0m6UnndVx7iRHJnKwxsq7Odc/gAOaMwEnFTTEhxlyUSs9NGpNVzjOMMQVorQXHAc4HkAtwVfInPjACFzFH7eWbzEkMOV8V0HU9OuecAn2I6tRYghURwbnmnBFjVHFkhBB0jshpPLlQgR06OSsBhgq05NSpuOAYkXPG6XTCsi5Y1xXLsmAcR8SUEALX2PgC9A2Y3oASnFLCNE3Y9g2v7Xa7IQ9Zj8B/AkMF+heHZZsRKWfM84zjOPB4PLDvG7btjq+vFYMAY/w55yfQhV+AJQHiYllmhUk7HocC13XBMA56ppqgN2D4ANp/ga018Pf9G9M0FqA49P91WLasCZlPOJ//4HI543q9CBb7vitQtxwa0BegpP/ToaulknLCPJ/Kdo8dt9tVx/ftjmEYNEbr8d2he2ZZ6471psiNaCWzbc8sS4IkUTKnha5F/ssZWmr31FdwKZ2YotadbF3cjtOIlATkIZeCxJAUuLGtbMoV6/u+fKjq+w7G9LDWwDl5IJxKxkRW7+3nGjHW6TlQ2apaf3XaZEhjJJa1AtLP68O67vkK/QVFCiuU/fVB+wAAAABJRU5ErkJggg==","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAPCAYAAADkmO9VAAABfElEQVR4nKWULZPDIBCGI5GRsSuRK7ErkUgsMrKytrLyZG1k5P2FysrK2srKyr3ZBVLSj5ubOfEOsJCHdxdCh4AsgtISIiMSExLXOcR2DeRxIyhz8k0nHWsto6NFroo8k8iXlrzGnFvLWuS+zxt1AMDkI/uQ2PuU25A4hJFDHDmmopjHocyTfwid52EY1GU3DKApShDrruoqsA+Rp3nm2+3G1+uV9/svjbuyVjNCUlDf98/APLmk6gOPm43CNtstHw6TwhVID5gCbQZiBVps65dr5X1QyOl04mmaVDEljdc6Lg4rEP8AvN/vPH/PfD6f+Xg8NkB6Ab6m/AI8qMOYIu92O01fTryF/Z4y0upQxnGjhyGpCvxyueSr08DWDqEBVjUuBSq1E2cCS2ksMFf0IeW2hhW4OK2XmWiB2aKPwPYeru6ja+rl3FvYG+DAA1gGsNrW/rNk408ypi+HAvnX67ru3xKOOpTXxRijQXkkRO1CY6rM0n+G1XShB/4BWU3/KqGCGv4AAAAASUVORK5CYII=","data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAPCAYAAADkmO9VAAAB3klEQVR4nH2UIbPrIBCFIyORWCQSiV2JRGKRkUgsMrJ/pbI2sj+htjIy8rzZJclNe99cZs4AAT4Ou5DBGQeW2WtyDs4RyBGOMeeuc0zvX2T2MV4zcENrBWPMh6y1Il7gvb+oQyzLOpmjtYZSfaOBOyFkhDh1hV7HNCHlgjwVTKWilCo191Pu4yFmUGAlgbK5QWsD6wjG7tZ5V+fhPCGEgJwTaiuY5xnz3FDKhBgjvKfdoZf5SqkOVFoLkAe0ttDGynE8EVJKaK1hXVcc5fV6YZomUCC4fWNeO46jxFmOfABZkhAKiCmh1ILncxHQ+/3Cuq0Cr63KOM9z7gJ0fwC/3W3bhm1b8Xjc0VqVcQF6DlcHmr8cppwlZlfgUeZb68DwCbwc2V+A/uKwnsDn8yHH5nK7zUgpgojEACeyOzS/gdz2HMMYUUrBsiw7cMG6vqXNG/EN8NQT8wM8s3wB2p45Pk7KCW3+zPL9cZerRDvMfgOPGBpxR3A+wPsAClFc5imj1ipgzm7OubvzdF6ZT4eqAzkWfod54vhEgYaYEEVRQCQwf7oTM8btSTEY1KgwjApKG3mPvIHUWoNf0fm+ba/5m5K3qzCOXcMw/Djkvwt3+OP/NI6HxrP9Ped4dkYZ/AM/sS8y0ZR1cAAAAABJRU5ErkJggg=="];
-function petLootPlacement(run,entry){
-  if(!run.huntingPet||!entry)return null;
-  const {columns,rows}=huntingPetBagSize(run.huntingPet);
-  for(const rotated of bagRotations(entry.id,entry.rotated)){
-    const [width,height]=footprint(entry.id,rotated);
-    for(let y=0;y+height<=rows;y++)for(let x=0;x+width<=columns;x++){
-      if(fits(run.huntingPetBag,entry.id,x,y,rotated,-1,columns))return {id:entry.id,x,y,rotated};
-    }
-  }
-  return null;
-}
 function renderHuntingPetLoot(interactive,showLocked=false){
   const pet=run.huntingPet;
   const {columns,rows}=huntingPetBagSize(pet);
@@ -7874,8 +7881,7 @@ function renderLootLayout(panel,interactive,scrollTop) {
   trayHeading.append(element('h4','本層戰利品 · '+run.pending.length+' 件'));
   if(interactive){
     const pack=button('一鍵打包','pack-all');
-    pack.disabled=!run.pending.length || !run.pending.some(({id,rotated:start})=>bagRotations(id,start).some(rotated=>
-      Array.from({length:run.bagWidth*rules.bagHeight},(_,i)=>i).some(i=>fits(run.bag,id,i%run.bagWidth,Math.floor(i/run.bagWidth),rotated,-1,run.bagWidth))));
+    pack.disabled=!run.pending.some(entry=>expeditionLootPlacement(run,entry)||petLootPlacement(run,entry));
     trayHeading.append(pack);
   }
   const bag=bagGrid(interactive);
