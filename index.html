@@ -4118,7 +4118,7 @@ function loot(run) {
       if (roll<0) break;
     }
   }
-  if (run.classId==='elf'&&items[baseId]?.slot==='weapon'&&run.rng()<.55) {
+  if (run.classId==='elf'&&run.stats?.projectile&&items[baseId]?.slot==='weapon'&&run.rng()<.55) {
     baseId=run.stageIndex>=7&&run.index>=2?'longbow':'bow';
   }
   if(run.classId==='mage'&&['mail','brigandine'].includes(baseId)&&run.rng()<.55)baseId='robe';
@@ -7815,6 +7815,24 @@ byId('expedition-potions').addEventListener('change',event=>{
   renderExpeditionPotions(rejected);
   byId('expedition-potions').querySelector('[data-expedition-potion="'+id+'"]')?.focus({preventScroll:true});
 });
+function routeDropNames(stage,index){
+  const [low,high]=equipmentTierRange(index);
+  const families=new Set();
+  for(const floor of stage.floors){
+    for(const enemyId of new Set(floor.enemies)){
+      const rewards=stage.progression.monsters[enemyId];
+      for(const family of rewards?.length>1?rewards.slice(1):Object.keys(floor.drops??{}))families.add(family);
+    }
+  }
+  const names=new Set();
+  for(const family of families){
+    for(let tier=low;tier<=high;tier++){
+      const bases=[equipmentBaseId(family,tier),...(additionalEquipmentDrops.get(family+':'+tier)??[])];
+      for(const id of bases)if(items[id])names.add(items[id].name);
+    }
+  }
+  return [...names];
+}
 function renderRoutes() {
   const list=routeStages.flatMap((stage,index)=>{
     if(!stage.floors.length) return [];
@@ -7827,7 +7845,7 @@ function renderRoutes() {
     row.append(element('div',null,'route-card-info'),enter);
     row.firstElementChild.append(element('strong',`${index+1}. ${stage.name}`),element('small',status));
     if (stage.progression) {
-      const focus=stage.progression.lootFocus.map(id=>items[id].name).join('、');
+      const focus=routeDropNames(stage,index).join('、');
       const [low,high]=equipmentTierRange(index).map(tier=>gearTierLabel[tier]);
       const tiers=low===high ? low : `${low}–${high}`;
       const quality=stage.progression.maxQuality;
