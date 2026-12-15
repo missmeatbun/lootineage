@@ -3040,7 +3040,7 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet) {
     meditation:isMage?meditationRates[equippedSkillStacks('meditation',gear)]*potency('meditation'):0,
     summonPotency:isMage?potency('summoning'):1,
     attackEvery:(weapon.attackEvery??2)/(1+(weapon.attackSpeed??0)+talented.attackSpeed+(projectile?collection?.rangedHaste??0:collection?.meleeHaste??0)),
-    critMultiplier:(weapon.critMultiplier??rules.critMultiplier)+(weapon.critDamage??0)+talented.critDamage,
+    critMultiplier:(weapon.critMultiplier??rules.critMultiplier)+equipped.reduce((sum,item)=>sum+(item.critDamage??0),0)+talented.critDamage,
     stunChance:Math.min(1,(weapon.stunChance??0)+knightPassives.impactStun.chance*passive('impactStun')+talented.stunBonus),
     reflectRatio:classId==='knight' ? knightPassives.thornArmor.ratios[equippedSkillStacks('thornArmor',gear)]*potency('thornArmor') : 0,
     magicReduction:knightPassives.shieldDefense.ratio*passive('shieldDefense'),
