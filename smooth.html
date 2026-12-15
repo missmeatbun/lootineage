@@ -1506,11 +1506,27 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 </dialog>
 <dialog id="expedition-dialog" class="game-dialog game-drawer" aria-labelledby="expedition-title">
 <div class="dialog-heading"><h2 id="expedition-title">傳送師 · 選擇獵場</h2><button type="button" data-action="close-dialog" aria-label="關閉獵場選擇">×</button></div>
+<div class="character-body"><button type="button" data-action="open-coop">討伐首領 · 封測</button></div>
 <details id="preview-expedition-form" class="preview-form-picker"><summary id="preview-expedition-label">本趟變身 · 骷髏</summary><div id="preview-expedition-options"></div></details>
 <section class="expedition-potion-prep" id="expedition-potions" aria-label="遠征藥劑"></section>
 <div class="character-body expedition-route" id="expedition-route" tabindex="0" aria-label="關卡列表"></div>
 </dialog>
 
+<style>
+#coop-lobby{display:block;width:100%;height:360px;border:0}
+#coop-field{padding:8px}
+#coop-canvas{display:block;width:100%;max-height:47dvh;object-fit:contain;background:#242627}
+#coop-party{font-size:13px;margin:6px 0}
+</style>
+<dialog id="coop-dialog" class="game-dialog game-drawer" aria-labelledby="coop-title">
+<div class="dialog-heading"><h2 id="coop-title">討伐首領 · 封測</h2><button type="button" data-action="close-dialog" aria-label="關閉討伐首領">×</button></div>
+<div id="coop-field" hidden>
+<div id="coop-time"></div><progress id="coop-boss-hp" max="75000" value="75000" aria-label="首領生命"></progress>
+<canvas id="coop-canvas" width="650" height="450" aria-label="同步討伐戰"></canvas>
+<p id="coop-party"></p>
+</div>
+<iframe id="coop-lobby" title="討伐房間"></iframe>
+</dialog>
 <script src="smooth-sprites.js"></script>
 <script src="spirit-tomb-assets.js"></script>
 <script src="forms.js"></script>
@@ -8510,6 +8526,7 @@ document.addEventListener('click', event => {
   const control = event.target.closest('button');
   if (!control || control.disabled) return;
   const [action, index, row] = (control.dataset.action ?? '').split(':');
+  if (action==='open-coop') { openCoop(control); return; }
   if (action==='open-supply') {
     renderSupplyBag();
     openDrawer('supply-dialog', control);
@@ -9230,6 +9247,146 @@ document.addEventListener('click',()=>syncBackgroundMusic(true));
 log(journal.shift());
 addSupplyBag();
 addArtisan();
+const coopOrigin = 'https://lootineage-coop-test.missmeatbun.workers.dev';
+const coopDialog = byId('coop-dialog');
+const coopLobby = byId('coop-lobby');
+const coopField = byId('coop-field');
+const coopCanvas = byId('coop-canvas');
+const coopContext = coopCanvas.getContext('2d');
+const coopActors = ['騎士', '火妖', '召喚法師'];
+let coopBattle, coopFrameId, coopSoundIndex = 0;
+
+function openCoop(trigger) {
+  if (phase !== 'camp') return;
+  prepareCombatAudio();
+  if (!coopLobby.hasAttribute('src')) coopLobby.src = coopOrigin + '/?embed=smooth';
+  openDrawer(coopDialog.id, trigger);
+  if (coopBattle && !coopFrameId) coopFrameId = requestAnimationFrame(drawCoop);
+}
+
+function drawCoop() {
+  coopFrameId = 0;
+  if (!coopDialog.open || !coopBattle) return;
+  const battle = coopBattle;
+  const elapsed = Math.max(0, (Date.now() + battle.clockOffset - battle.startsAt) / 1000);
+  const actors = new Map(battle.actors.map(actor => [actor.id, { ...actor, max: actor.hp, heading: 4 }]));
+  const boss = actors.get(7);
+  const effects = [];
+  const attacks = ['a', 's', 'u'];
+  for (const [index, event] of battle.events.entries()) {
+    const [tick, id, kind, value, extra] = event;
+    const age = elapsed - tick * .42;
+    if (age < 0) break;
+    const actor = actors.get(id);
+    if (!actor) continue;
+    if (kind === 'm') {
+      const dx = value - actor.x, dy = extra - actor.y;
+      actor.heading = (Math.round(Math.atan2(dx, -dy) / (Math.PI / 4)) + 8) % 8;
+      actor.move = { x: actor.x, y: actor.y, age };
+      actor.x = value;
+      actor.y = extra;
+      continue;
+    }
+    const target = kind === 'h' ? actors.get(value) : attacks.includes(kind) ? boss : actor;
+    if (!target) continue;
+    if (kind === 'h' || kind === 'p') target.hp = Math.min(target.max, target.hp + (kind === 'h' ? extra : value));
+    else target.hp -= value;
+    if (attacks.includes(kind) || kind === 'h') actor.pose = { action: kind === 's' || kind === 'h' ? 'cast' : 'attack', age };
+    if (['b', 'bh', 'bm', 'wave'].includes(kind)) boss.pose = { action: kind === 'bm' || kind === 'wave' ? 'cast' : 'attack', age };
+    if (age < .55) effects.push({ target, kind, age, amount: kind === 'h' ? extra : value });
+    if (index >= coopSoundIndex && age < .15 && ['a', 'bh', 'wave'].includes(kind)) {
+      playCombatClip(kind === 'a' ? 'hit' : 'critical', 0, kind === 'a' ? .22 : .32);
+    }
+    coopSoundIndex = Math.max(coopSoundIndex, index + 1);
+  }
+  const ctx = coopContext;
+  const width = coopCanvas.width, height = coopCanvas.height;
+  const point = actor => {
+    const ratio = actor.move ? Math.min(1, actor.move.age / .24) : 1;
+    const x = ratio === 1 ? actor.x : actor.move.x + (actor.x - actor.move.x) * ratio;
+    const y = ratio === 1 ? actor.y : actor.move.y + (actor.y - actor.move.y) * ratio;
+    return [width * (.07 + x * .072), height * (.13 + y * .088)];
+  };
+  ctx.fillStyle = '#242627';
+  ctx.fillRect(0, 0, width, height);
+  const mapSource = routeMaps['route-map-7'];
+  if (mapSource) {
+    const map = routeImage('coop-map', mapSource);
+    if (map.naturalWidth) ctx.drawImage(map, 0, 0, width, height);
+  }
+  ctx.textAlign = 'center';
+  for (const actor of [...actors.values()].sort((a, b) => a.y - b.y)) {
+    const [x, y] = point(actor);
+    const pose = actor.pose?.age < .4 ? actor.pose : null;
+    const action = actor.hp <= 0 ? 'death' : pose?.action ?? (actor.move?.age < .24 ? 'walk' : 'idle');
+    const frame = actor.hp <= 0 ? 99 : Math.floor((pose?.age ?? elapsed) * 12);
+    const options = { heading: actor.heading, action, frame };
+    ctx.save();
+    ctx.translate(x, y);
+    const scale = actor.id === 7 ? 2.1 : 1.55;
+    ctx.scale(scale, scale);
+    if (actor.id === 0) drawLootineageKnight(ctx, 0, 0, options);
+    else if (actor.id < 3) {
+      const key = actor.id === 1 ? 'elf' : 'mageWand';
+      drawOriginalSprite(ctx, originalSprites?.heroes[key], key, 0, 0, options);
+    } else drawRouteMob(ctx, actor.id === 7 ? 'sourceMob45161' : 'sourceMob45223', 0, 0, options);
+    ctx.restore();
+    if (actor.hp > 0) {
+      ctx.fillStyle = '#151515';
+      ctx.fillRect(x - 17, y + 2, 34, 4);
+      ctx.fillStyle = actor.id === 7 ? '#b85f58' : '#7caf7d';
+      ctx.fillRect(x - 17, y + 2, 34 * Math.min(1, actor.hp / actor.max), 4);
+    }
+  }
+  for (const { target, kind, age, amount } of effects) {
+    const [x, y] = point(target);
+    const heal = kind === 'h' || kind === 'p';
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, (0.55 - age) * 5);
+    ctx.strokeStyle = ctx.fillStyle = heal ? '#a2edaf' : kind === 'wave' ? '#e5c1ff' : '#ffe0a0';
+    if (heal || kind === 'wave') {
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 10 + age * 70, 5 + age * 25, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.font = 'bold 15px system-ui';
+    const text = (heal ? '+' : '−') + Math.round(amount);
+    ctx.strokeStyle = '#201722';
+    ctx.strokeText(text, x, y - 25 - age * 34);
+    ctx.fillText(text, x, y - 25 - age * 34);
+    ctx.restore();
+  }
+  byId('coop-boss-hp').value = Math.max(0, boss.hp);
+  const remaining = Math.max(0, battle.startsAt - Date.now() - battle.clockOffset);
+  const done = elapsed * 1000 >= battle.duration;
+  byId('coop-time').textContent = done ? (battle.won ? '討伐完成' : '討伐未完成') : remaining ? Math.ceil(remaining / 1000) + ' 秒後開戰' : elapsed.toFixed(1) + ' 秒';
+  byId('coop-party').textContent = coopActors.map((name, id) => name + ' ' + Math.ceil(Math.max(0, actors.get(id).hp))).join(' · ');
+  if (!done) coopFrameId = requestAnimationFrame(drawCoop);
+}
+
+window.addEventListener('message', event => {
+  if (event.origin !== coopOrigin || event.source !== coopLobby.contentWindow) return;
+  const message = event.data;
+  if (message?.type === 'lootineage-coop-reset') {
+    coopBattle = null;
+    coopField.hidden = true;
+    return;
+  }
+  if (message?.type !== 'lootineage-coop-battle') return;
+  const battle = message.battle;
+  if (!battle || !Array.isArray(battle.actors) || !Array.isArray(battle.events)
+      || !Number.isFinite(battle.startsAt) || !Number.isFinite(battle.clockOffset)) return;
+  coopBattle = battle;
+  coopSoundIndex = 0;
+  coopField.hidden = false;
+  if (coopDialog.open && !coopFrameId) coopFrameId = requestAnimationFrame(drawCoop);
+});
+coopDialog.addEventListener('close', () => {
+  cancelAnimationFrame(coopFrameId);
+  coopFrameId = 0;
+});
+
 setupDrawers();
 setupClassPicker();
 render();
