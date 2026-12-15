@@ -9256,11 +9256,31 @@ const coopContext = coopCanvas.getContext('2d');
 const coopActors = ['騎士', '火妖', '召喚法師'];
 let coopBattle, coopFrameId, coopSoundIndex = 0;
 
+function sendCoopProfile() {
+  if(phase!=='camp'||!coopLobby.contentWindow)return;
+  const role=save.classId;
+  const stats=characterStats(save.gear,save.attrs,selectedTalents(),role,save.mastery,activeHuntingPet());
+  const fields=['maxHp','maxMp','attack','offhandAttack','spell','directSpell','armor','magicArmor',
+    'range','attackEvery','crit','critMultiplier','manaRegen','summonRank','summonPotency'];
+  const combat=Object.fromEntries(fields.map(key=>[key,stats[key]??(key==='summonPotency'?1:0)]));
+  combat.projectile=Boolean(stats.projectile);
+  const equipped=equippedAbilities(save.gear,role);
+  const skills=spellOrder(save.autoSpells,role).filter(id=>equipped.includes(id)).flatMap(id=>{
+    const spell=activeSpell(save.gear,id,role);
+    if(id!=='mend'&&!(spell.damage>0))return [];
+    return [{id,mana:Math.max(1,spell.mana-(id==='mend'?0:stats.damageManaDiscount)),
+      delay:spell.delay,damage:spell.damage??0,
+      strength:skillStrength[equippedSkillStacks(id,save.gear)]*equippedSkillPotency(id,save.gear,save.mastery)}];
+  });
+  coopLobby.contentWindow.postMessage({type:'lootineage-coop-profile',profile:{role,level:save.level,stats:combat,skills}},coopOrigin);
+}
+
 function openCoop(trigger) {
   if (phase !== 'camp') return;
   prepareCombatAudio();
   if (!coopLobby.hasAttribute('src')) coopLobby.src = coopOrigin + '/?embed=smooth';
   openDrawer(coopDialog.id, trigger);
+  sendCoopProfile();
   if (coopBattle && !coopFrameId) coopFrameId = requestAnimationFrame(drawCoop);
 }
 
@@ -9368,6 +9388,7 @@ function drawCoop() {
 window.addEventListener('message', event => {
   if (event.origin !== coopOrigin || event.source !== coopLobby.contentWindow) return;
   const message = event.data;
+  if(message?.type==='lootineage-coop-profile-request'){sendCoopProfile();return;}
   if (message?.type === 'lootineage-coop-reset') {
     coopBattle = null;
     coopField.hidden = true;
