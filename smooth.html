@@ -1527,6 +1527,14 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 </div>
 <iframe id="coop-lobby" title="討伐房間"></iframe>
 </dialog>
+<style>
+#cloud-save-dialog{width:min(690px,95vw);max-height:90dvh}
+#cloud-save-frame{display:block;width:100%;height:min(540px,68dvh);border:0;background:#171c22}
+</style>
+<dialog id="cloud-save-dialog" class="game-dialog" aria-labelledby="cloud-save-title">
+<div class="dialog-heading"><h2 id="cloud-save-title">雲端存檔 · 封測</h2><button type="button" data-action="close-dialog" aria-label="關閉雲端存檔">×</button></div>
+<iframe id="cloud-save-frame" title="雲端存檔"></iframe>
+</dialog>
 <script src="smooth-sprites.js"></script>
 <script src="spirit-tomb-assets.js"></script>
 <script src="forms.js"></script>
@@ -5649,7 +5657,10 @@ const warehouseCount = () => save.bag.filter(id=>items[id].slot!=='scroll').leng
 const warehouseSpace = () => Math.max(0,warehouseCapacity()-warehouseCount());
 const warehouseUpgradeCost = () => rules.warehouseUpgradeBaseCost * (save.warehouseLevel+1);
 function persist() {
-  if(writeProgress(save))return true;
+  if(writeProgress(save)){
+    if(phase==='camp')notifyCloudSave();
+    return true;
+  }
   document.querySelector('footer span').textContent = '這個分頁無法安全儲存進度';
   return false;
 }
@@ -6015,7 +6026,7 @@ function showCharacterCreation() {
     creatingCharacter=false;
     render();
   });
-  info.append(choices,name,description,equipment,details,confirm,saveTransferControls(false));
+  info.append(choices,name,description,equipment,details,confirm,saveTransferControls(false),button("載入雲端進度","open-cloud-save"));
   if(!primarySave.available||(persistedText!==null&&!persistedReadable)){
     confirm.hidden=true;
     const warning=element('p',!primarySave.available
@@ -8526,6 +8537,7 @@ document.addEventListener('click', event => {
   const control = event.target.closest('button');
   if (!control || control.disabled) return;
   const [action, index, row] = (control.dataset.action ?? '').split(':');
+  if (action==='open-cloud-save') { openCloudSave(); return; }
   if (action==='open-coop') { openCoop(control); return; }
   if (action==='open-supply') {
     renderSupplyBag();
@@ -9208,7 +9220,7 @@ function setupDrawers() {
     };
   }
   layout.append(element('span','電腦畫面'),standard,wide,fit);
-  settingsBody.append(saveTransferControls(true),profile,layout,audioControls);
+  settingsBody.append(saveTransferControls(true),button("雲端存檔","open-cloud-save"),profile,layout,audioControls);
   applyLayout(savedLayout);
   settings.append(heading, settingsBody);
   document.body.append(settings);
@@ -9249,6 +9261,71 @@ addSupplyBag();
 addArtisan();
 const coopOrigin = 'https://lootineage-coop-test.missmeatbun.workers.dev';
 const coopDialog = byId('coop-dialog');
+const cloudFrame = byId('cloud-save-frame');
+
+function notifyCloudSave() {
+  const frame=byId('cloud-save-frame');
+  if(frame?.hasAttribute('src'))frame.contentWindow.postMessage({type:'lootineage-cloud-dirty'},coopOrigin);
+}
+
+function openCloudSave() {
+  if(phase!=='camp')return;
+  if(!cloudFrame.hasAttribute('src'))cloudFrame.src=coopOrigin+'/?embed=smooth&cloud=1';
+  const dialog=byId('cloud-save-dialog');
+  if(!dialog.open)dialog.showModal();
+}
+
+async function cloudDigest(text) {
+  if(!text)return '';
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(hash),value=>value.toString(16).padStart(2,'0')).join('');
+}
+
+window.addEventListener('message', async event=>{
+  if(event.origin!==coopOrigin||event.source!==cloudFrame.contentWindow)return;
+  const message=event.data;
+  const reply=(type,data={})=>cloudFrame.contentWindow.postMessage({type,...data},coopOrigin);
+  if(message?.type==='lootineage-cloud-inspect'){
+    reply('lootineage-cloud-ready',{digest:await cloudDigest(persistedText)});
+    return;
+  }
+  if(message?.type==='lootineage-cloud-export'){
+    if(phase!=='camp'||creatingCharacter||!persistedText){
+      reply('lootineage-cloud-exported',{progress:null});
+      return;
+    }
+    const text=persistedText;
+    reply('lootineage-cloud-exported',{progress:JSON.stringify({format:saveFileFormat,version:1,progress:JSON.parse(text)}),digest:await cloudDigest(text)});
+    return;
+  }
+  if(message?.type==='lootineage-cloud-import'){
+    if(!byId('cloud-save-dialog').open||phase!=='camp'){
+      reply('lootineage-cloud-imported',{error:'請開啟雲端存檔並先回村'});
+      return;
+    }
+    let record;
+    try{record=decodeSaveFile(message.progress);}catch{}
+    if(!record){
+      reply('lootineage-cloud-imported',{error:'無法讀取這份雲端存檔'});
+      return;
+    }
+    if(!window.confirm('載入 Lv.'+record.level+' '+characterClasses[record.classId].name+' 的雲端進度？'+
+      (creatingCharacter?'':' 目前瀏覽器的進度會被取代。'))){
+      reply('lootineage-cloud-imported',{error:'已取消載入'});
+      return;
+    }
+    if(!writeProgress(record,{replace:true})){
+      reply('lootineage-cloud-imported',{error:'本機無法儲存載入的進度'});
+      return;
+    }
+    reply('lootineage-cloud-imported',{revision:message.revision,digest:await cloudDigest(persistedText)});
+    return;
+  }
+  if(message?.type==='lootineage-cloud-linked'||message?.type==='lootineage-cloud-reload'){
+    try{sessionStorage.setItem('lootineage-smooth-cloud-enabled','1');}catch{}
+    if(message.type==='lootineage-cloud-reload')location.reload();
+  }
+});
 const coopLobby = byId('coop-lobby');
 const coopField = byId('coop-field');
 const coopCanvas = byId('coop-canvas');
@@ -9409,6 +9486,10 @@ coopDialog.addEventListener('close', () => {
 });
 
 setupDrawers();
+try {
+  if(sessionStorage.getItem('lootineage-smooth-cloud-enabled')==='1')
+    cloudFrame.src=coopOrigin+'/?embed=smooth&cloud=1';
+} catch {}
 setupClassPicker();
 render();
 
