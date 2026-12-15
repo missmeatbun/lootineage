@@ -9283,11 +9283,20 @@ async function cloudDigest(text) {
 }
 
 window.addEventListener('message', async event=>{
-  if(event.origin!==coopOrigin||event.source!==cloudFrame.contentWindow)return;
+  if(event.origin!==coopOrigin)return;
+  if(event.data?.type==='lootineage-continue-offline'&&event.source===byId('coop-lobby').contentWindow){
+    byId('coop-dialog').close();
+    return;
+  }
+  if(event.source!==cloudFrame.contentWindow)return;
+  if(event.data?.type==='lootineage-continue-offline'){
+    byId('cloud-save-dialog').close();
+    return;
+  }
   const message=event.data;
   const reply=(type,data={})=>cloudFrame.contentWindow.postMessage({type,...data},coopOrigin);
   if(message?.type==='lootineage-cloud-inspect'){
-    reply('lootineage-cloud-ready',{digest:await cloudDigest(persistedText)});
+    reply('lootineage-cloud-ready',{digest:await cloudDigest(persistedText),hasLocal:!creatingCharacter||persistedText!==null});
     return;
   }
   if(message?.type==='lootineage-cloud-export'){
@@ -9310,7 +9319,8 @@ window.addEventListener('message', async event=>{
       reply('lootineage-cloud-imported',{error:'無法讀取這份雲端存檔'});
       return;
     }
-    if(!window.confirm('載入 Lv.'+record.level+' '+characterClasses[record.classId].name+' 的雲端進度？'+
+    const automatic=message.automatic===true&&creatingCharacter&&persistedText===null&&readStoredSave(key).text===null;
+    if(!automatic&&!window.confirm('載入 Lv.'+record.level+' '+characterClasses[record.classId].name+' 的雲端進度？'+
       (creatingCharacter?'':' 目前瀏覽器的進度會被取代。'))){
       reply('lootineage-cloud-imported',{error:'已取消載入'});
       return;
