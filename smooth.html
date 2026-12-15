@@ -1506,7 +1506,7 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 </dialog>
 <dialog id="expedition-dialog" class="game-dialog game-drawer" aria-labelledby="expedition-title">
 <div class="dialog-heading"><h2 id="expedition-title">傳送師 · 選擇獵場</h2><button type="button" data-action="close-dialog" aria-label="關閉獵場選擇">×</button></div>
-<div class="character-body"><button type="button" data-action="open-coop">討伐首領 · 封測</button></div>
+<div class="character-body"><button type="button" data-action="open-coop">世界王 · 封測</button></div>
 <details id="preview-expedition-form" class="preview-form-picker"><summary id="preview-expedition-label">本趟變身 · 骷髏</summary><div id="preview-expedition-options"></div></details>
 <section class="expedition-potion-prep" id="expedition-potions" aria-label="遠征藥劑"></section>
 <div class="character-body expedition-route" id="expedition-route" tabindex="0" aria-label="關卡列表"></div>
@@ -1519,7 +1519,7 @@ body #shop-dialog.game-drawer{animation:none!important;opacity:1!important}#shop
 #coop-party{font-size:13px;margin:6px 0}
 </style>
 <dialog id="coop-dialog" class="game-dialog game-drawer" aria-labelledby="coop-title">
-<div class="dialog-heading"><h2 id="coop-title">討伐首領 · 封測</h2><button type="button" data-action="close-dialog" aria-label="關閉討伐首領">×</button></div>
+<div class="dialog-heading"><h2 id="coop-title">世界王 · 封測</h2><button type="button" data-action="close-dialog" aria-label="關閉討伐首領">×</button></div>
 <div id="coop-field" hidden>
 <div id="coop-time"></div><progress id="coop-boss-hp" max="75000" value="75000" aria-label="首領生命"></progress>
 <canvas id="coop-canvas" width="650" height="450" aria-label="同步討伐戰"></canvas>
@@ -6026,7 +6026,7 @@ function showCharacterCreation() {
     creatingCharacter=false;
     render();
   });
-  info.append(choices,name,description,equipment,details,confirm,saveTransferControls(false),button("載入雲端進度","open-cloud-save"));
+  info.append(choices,name,description,equipment,details,confirm,saveTransferControls(false));
   if(!primarySave.available||(persistedText!==null&&!persistedReadable)){
     confirm.hidden=true;
     const warning=element('p',!primarySave.available
@@ -9221,7 +9221,7 @@ function setupDrawers() {
     };
   }
   layout.append(element('span','電腦畫面'),standard,wide,fit);
-  settingsBody.append(saveTransferControls(true),button("雲端存檔","open-cloud-save"),profile,layout,audioControls);
+  settingsBody.append(saveTransferControls(true),profile,layout,audioControls);
   applyLayout(savedLayout);
   settings.append(heading, settingsBody);
   document.body.append(settings);
@@ -9497,10 +9497,6 @@ coopDialog.addEventListener('close', () => {
 });
 
 setupDrawers();
-try {
-  if(sessionStorage.getItem('lootineage-smooth-cloud-enabled')==='1')
-    cloudFrame.src=coopOrigin+'/?embed=smooth&cloud=1';
-} catch {}
 setupClassPicker();
 render();
 
