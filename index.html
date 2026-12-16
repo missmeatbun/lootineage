@@ -9290,16 +9290,18 @@ function sendSantaProfile(){
  const form=equippedFormBonus();
  const stats=characterStats(save.gear,save.attrs,selectedTalents(),role,save.mastery,activeHuntingPet());
  const keys=['maxHp','maxMp','attack','offhandAttack','spell','directSpell','armor','magicArmor','range','attackEvery',
-  'crit','critMultiplier','manaRegen','summonRank','summonPotency'];
+  'crit','critMultiplier','manaRegen','summonRank','summonPotency','swordCounter','meditation'];
  const combat=Object.fromEntries(keys.map(key=>[key,stats[key]??(key==='summonPotency'?1:0)]));
  combat.projectile=Boolean(stats.projectile);
+ combat.barrier=holyBarrierRates[stats.barrierRank??0]*(stats.barrierPotency??1);
  const equipped=equippedAbilities(save.gear,role);
  const skills=spellOrder(save.autoSpells,role).filter(id=>equipped.includes(id)).flatMap(id=>{
   const spell=activeSpell(save.gear,id,role);
-  if(!(spell.mana>0)||!(spell.damage>0||id==='mend'||spell.type==='elfHeal'))return [];
+  if(!(spell.mana>0)||!(['tripleShot','daylight','protection','holyWeapon','mend'].includes(id)||spell.type==='elfHeal'||spell.type==='commonAttack'))return [];
   const visual=magic381Spells[spell.name]?.[1]??0;
+  const potency=equippedSkillPotency(id,save.gear,save.mastery);
   return [{id,visual,mana:Math.max(1,knightHealingMana(role,id,discountedMana(spell,items[save.gear.weapon],null))),
-   delay:spell.delay,damage:spell.damage??0,strength:(spell.damage>0&&spell.scale!=null?spell.scale:skillStrength[equippedSkillStacks(id,save.gear)])*equippedSkillPotency(id,save.gear,save.mastery)}];
+   delay:spell.delay,damage:spell.type==='commonAttack'?(spell.damage??0):0,strength:(id==='tripleShot'?1:spell.type==='commonAttack'&&spell.scale!=null?spell.scale:skillStrength[equippedSkillStacks(id,save.gear)])*potency}];
  });
  try{
   santaPost('santa-profile',{profile:{role,level:save.level,form:form.name??'',formBonus:{stat:form.stat,power:form.power},stats:combat,skills},stock:{...santaStock(),labels:santaLabels,
