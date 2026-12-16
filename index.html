@@ -4297,17 +4297,21 @@ function expeditionLootPlacement(run,entry){
   return lootBagPlacement(run.bag,entry,run.bagWidth??rules.bagWidth,rules.bagHeight);
 }
 const lootPackQualityKey='lootineage-loot-pack-minimum-quality';
-let lootPackMinimumQuality='common';
+let lootPackFilter='common';
 try {
   const storedQuality=localStorage.getItem(lootPackQualityKey);
-  if(Object.hasOwn(rarities,storedQuality))lootPackMinimumQuality=storedQuality;
+  if(storedQuality&&Object.hasOwn(rarities,storedQuality.replace(/^skip:/,'')))lootPackFilter=storedQuality;
 }catch{}
 const lootQualityRank=entry=>rarities[items[entry.id].quality??'common'].bonus;
-function packPending(run,minimumQuality='common'){
+function matchesLootPackFilter(entry,filter){
+  const quality=items[entry.id].quality??'common';
+  if(filter.startsWith('skip:'))return quality!==filter.slice(5);
+  return lootQualityRank(entry)>=rarities[filter].bonus;
+}
+function packPending(run,filter='common'){
   const packed=new Set();
-  const minimumRank=rarities[minimumQuality].bonus;
   const ordered=run.pending.map((item,index)=>({item,index}))
-    .filter(({item})=>lootQualityRank(item)>=minimumRank)
+    .filter(({item})=>matchesLootPackFilter(item,filter))
     .sort((a,b)=>lootQualityRank(b.item)-lootQualityRank(a.item));
   for(const {item,index} of ordered){
     const expedition=expeditionLootPlacement(run,item);
@@ -8106,21 +8110,25 @@ function renderLootLayout(panel,interactive,scrollTop) {
     const pack=button('一鍵打包','pack-all');
     const controls=element('div',null,'loot-pack-controls');
     const minimum=element('select');
-    minimum.setAttribute('aria-label','一鍵打包最低稀有度');
+    minimum.setAttribute('aria-label','一鍵打包稀有度篩選');
     for(const [quality,rarity] of Object.entries(rarities)){
       const option=element('option',quality==='common'?'全部稀有度':rarity.name+'以上');
       option.value=quality;
       minimum.append(option);
     }
-    minimum.value=lootPackMinimumQuality;
+    for(const [quality,rarity] of Object.entries(rarities)){
+      const option=element('option','不拿'+rarity.name);
+      option.value='skip:'+quality;
+      minimum.append(option);
+    }
+    minimum.value=lootPackFilter;
     const refreshPack=()=>{
-      const minimumRank=rarities[lootPackMinimumQuality].bonus;
-      pack.disabled=!run.pending.some(entry=>lootQualityRank(entry)>=minimumRank
+      pack.disabled=!run.pending.some(entry=>matchesLootPackFilter(entry,lootPackFilter)
         &&(expeditionLootPlacement(run,entry)||petLootPlacement(run,entry)));
     };
     minimum.addEventListener('change',()=>{
-      lootPackMinimumQuality=minimum.value;
-      try{localStorage.setItem(lootPackQualityKey,lootPackMinimumQuality);}catch{}
+      lootPackFilter=minimum.value;
+      try{localStorage.setItem(lootPackQualityKey,lootPackFilter);}catch{}
       refreshPack();
     });
     refreshPack();
@@ -8977,7 +8985,7 @@ document.addEventListener('click', event => {
       selected=null;
       render();
     }else if(action==='pack-all') {
-      packPending(run,lootPackMinimumQuality);
+      packPending(run,lootPackFilter);
       selected=null;
       render();
     } else if(action==='rotate-pending'&&run.pending[position]){
