@@ -4001,13 +4001,13 @@ for(const actions of Object.values(magic381Casters))for(const clips of Object.va
  clip.image=new Image();clip.image.src=clip.src;
  clip.length=clip.durations.reduce((sum,d)=>sum+d,0);
 }
-function drawCaster381(ctx,role,action,heading,age,x,y){
+function drawCaster381(ctx,role,action,heading,age,x,y,heroSprite){
  const clip=magic381Casters[role]?.[action]?.[heading&7];
  if(!clip?.image?.naturalWidth||age<0||age>=clip.length)return false;
  let i=0;
  while(i<clip.durations.length-1&&age>=clip.durations[i])age-=clip.durations[i++];
  const {w,h,cols,image}=clip;
- const scale=.42;
+ const scale=originalSprites?.heroes[heroSprite??role]?.scale??.30;
  ctx.drawImage(image,i%cols*w,Math.floor(i/cols)*h,w,h,x-w*scale/2,y-h*scale,w*scale,h*scale);
  return true;
 }
@@ -4978,7 +4978,7 @@ class PixelWorld {
         :formAction==='walk'?Math.max(0,Math.min(1,view.progress)):Math.max(0,Math.min(1,age/.42));
       const transformed=entity.form?.name&&drawBattleForm(this.ctx,entity.form.name,formAction,heading,progress,x+6,y+14);
       const originalCast=!entity.form?.name&&strike?.magic381Action&&
-        drawCaster381(this.ctx,entity.classId,strike.magic381Action,heading??5,age,x+6,y+14);
+        drawCaster381(this.ctx,entity.classId,strike.magic381Action,heading??5,age,x+6,y+14,entity.heroSprite);
       const drawn=transformed||originalCast||(other ? drawOtherHero(this.ctx,entity.heroSprite??entity.classId,x+6,y+14,pose)
         : drawLootineageKnight(this.ctx,x+6,y+14,pose));
       if (flash) this.ctx.filter='none';
