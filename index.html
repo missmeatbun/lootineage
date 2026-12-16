@@ -9287,6 +9287,7 @@ function santaPost(type,data={}){
 function sendSantaProfile(){
  if(phase!=='camp'||!santaFrame.hasAttribute('src'))return;
  const role=save.classId;
+ const form=equippedFormBonus();
  const stats=characterStats(save.gear,save.attrs,selectedTalents(),role,save.mastery,activeHuntingPet());
  const keys=['maxHp','maxMp','attack','offhandAttack','spell','directSpell','armor','magicArmor','range','attackEvery',
   'crit','critMultiplier','manaRegen','summonRank','summonPotency'];
@@ -9298,10 +9299,10 @@ function sendSantaProfile(){
   if(!(spell.mana>0)||!(spell.damage>0||id==='mend'||spell.type==='elfHeal'))return [];
   const visual=magic381Spells[spell.name]?.[1]??0;
   return [{id,visual,mana:Math.max(1,knightHealingMana(role,id,discountedMana(spell,items[save.gear.weapon],null))),
-   delay:spell.delay,damage:spell.damage??0,strength:skillStrength[equippedSkillStacks(id,save.gear)]*equippedSkillPotency(id,save.gear,save.mastery)}];
+   delay:spell.delay,damage:spell.damage??0,strength:(spell.damage>0&&spell.scale!=null?spell.scale:skillStrength[equippedSkillStacks(id,save.gear)])*equippedSkillPotency(id,save.gear,save.mastery)}];
  });
  try{
-  santaPost('santa-profile',{profile:{role,level:save.level,form:equippedFormBonus().name??'',stats:combat,skills},stock:{...santaStock(),labels:santaLabels,
+  santaPost('santa-profile',{profile:{role,level:save.level,form:form.name??'',formBonus:{stat:form.stat,power:form.power},stats:combat,skills},stock:{...santaStock(),labels:santaLabels,
    deviceKey:santaDeviceKey(),seat:save.santaEvent?.seat??null}});
  }catch{santaPost('santa-notice',{text:'瀏覽器目前無法保存活動進度。'});}
 }
