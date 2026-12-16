@@ -805,6 +805,8 @@ body .expedition>.section-head,body .expedition>.meters,body .expedition>.floor-
 }
 .expedition-loot-layout .loot-tray-heading h4{margin:0 0 3px;font-size:12px}
 .expedition-loot-layout .loot-tray-heading button{min-height:28px;padding:2px 5px;font-size:11px}
+.loot-pack-controls{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
+.loot-pack-controls select{max-width:100%;min-height:28px;padding:2px 4px;font-size:12px;color:#f2e7ce;background:#252a32;border:1px solid #8e7b5b}
 .expedition-loot-layout .loot-tray .item-info{touch-action:pan-y;overflow-wrap:anywhere}
 body[data-phase="cleared"] .expedition>.controls{background:#3b3b46 var(--lineage-pc-stone) repeat}
 @media(max-width:520px){
@@ -4294,10 +4296,19 @@ function petLootPlacement(run,entry){
 function expeditionLootPlacement(run,entry){
   return lootBagPlacement(run.bag,entry,run.bagWidth??rules.bagWidth,rules.bagHeight);
 }
-function packPending(run){
+const lootPackQualityKey='lootineage-loot-pack-minimum-quality';
+let lootPackMinimumQuality='common';
+try {
+  const storedQuality=localStorage.getItem(lootPackQualityKey);
+  if(Object.hasOwn(rarities,storedQuality))lootPackMinimumQuality=storedQuality;
+}catch{}
+const lootQualityRank=entry=>rarities[items[entry.id].quality??'common'].bonus;
+function packPending(run,minimumQuality='common'){
   const packed=new Set();
-  const ordered=run.pending.map((item,index)=>({item,index})).sort((a,b)=>
-    rarities[items[b.item.id].quality??'common'].bonus-rarities[items[a.item.id].quality??'common'].bonus);
+  const minimumRank=rarities[minimumQuality].bonus;
+  const ordered=run.pending.map((item,index)=>({item,index}))
+    .filter(({item})=>lootQualityRank(item)>=minimumRank)
+    .sort((a,b)=>lootQualityRank(b.item)-lootQualityRank(a.item));
   for(const {item,index} of ordered){
     const expedition=expeditionLootPlacement(run,item);
     if(expedition){
@@ -8093,8 +8104,28 @@ function renderLootLayout(panel,interactive,scrollTop) {
   trayHeading.append(element('h4','本層戰利品 · '+run.pending.length+' 件'));
   if(interactive){
     const pack=button('一鍵打包','pack-all');
-    pack.disabled=!run.pending.some(entry=>expeditionLootPlacement(run,entry)||petLootPlacement(run,entry));
-    trayHeading.append(pack);
+    const controls=element('div',null,'loot-pack-controls');
+    const minimum=element('select');
+    minimum.setAttribute('aria-label','一鍵打包最低稀有度');
+    for(const [quality,rarity] of Object.entries(rarities)){
+      const option=element('option',quality==='common'?'全部稀有度':rarity.name+'以上');
+      option.value=quality;
+      minimum.append(option);
+    }
+    minimum.value=lootPackMinimumQuality;
+    const refreshPack=()=>{
+      const minimumRank=rarities[lootPackMinimumQuality].bonus;
+      pack.disabled=!run.pending.some(entry=>lootQualityRank(entry)>=minimumRank
+        &&(expeditionLootPlacement(run,entry)||petLootPlacement(run,entry)));
+    };
+    minimum.addEventListener('change',()=>{
+      lootPackMinimumQuality=minimum.value;
+      try{localStorage.setItem(lootPackQualityKey,lootPackMinimumQuality);}catch{}
+      refreshPack();
+    });
+    refreshPack();
+    controls.append(pack,minimum);
+    trayHeading.append(controls);
   }
   const bag=bagGrid(interactive);
   tray.append(trayHeading);
@@ -8946,7 +8977,7 @@ document.addEventListener('click', event => {
       selected=null;
       render();
     }else if(action==='pack-all') {
-      packPending(run);
+      packPending(run,lootPackMinimumQuality);
       selected=null;
       render();
     } else if(action==='rotate-pending'&&run.pending[position]){
