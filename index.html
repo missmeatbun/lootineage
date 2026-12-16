@@ -9296,11 +9296,12 @@ function sendSantaProfile(){
  const skills=spellOrder(save.autoSpells,role).filter(id=>equipped.includes(id)).flatMap(id=>{
   const spell=activeSpell(save.gear,id,role);
   if(!(spell.mana>0)||!(spell.damage>0||id==='mend'||spell.type==='elfHeal'))return [];
-  return [{id,mana:Math.max(1,knightHealingMana(role,id,discountedMana(spell,items[save.gear.weapon],null))),
+  const visual=magic381Spells[spell.name]?.[1]??0;
+  return [{id,visual,mana:Math.max(1,knightHealingMana(role,id,discountedMana(spell,items[save.gear.weapon],null))),
    delay:spell.delay,damage:spell.damage??0,strength:skillStrength[equippedSkillStacks(id,save.gear)]*equippedSkillPotency(id,save.gear,save.mastery)}];
  });
  try{
-  santaPost('santa-profile',{profile:{role,level:save.level,stats:combat,skills},stock:{...santaStock(),labels:santaLabels,
+  santaPost('santa-profile',{profile:{role,level:save.level,form:equippedFormBonus().name??'',stats:combat,skills},stock:{...santaStock(),labels:santaLabels,
    deviceKey:santaDeviceKey(),seat:save.santaEvent?.seat??null}});
  }catch{santaPost('santa-notice',{text:'瀏覽器目前無法保存活動進度。'});}
 }
