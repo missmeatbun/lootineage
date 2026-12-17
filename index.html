@@ -3472,12 +3472,13 @@ function spawnCaveWave(run) {
     const baseHp=promoted?Math.ceil(hp*1.15):hp;
     const tier=run.greenPortal?portalTier(run.greenPortal):null;
     const tuning=run.hardMode?hardRouteTuning[stage]:null;
-    const maxHp=run.hardMode?Math.round(Math.max(Math.round(baseHp*1.25),Math.round((220+depth*32)*(elite?1.15:1)))*(tuning?.hp[depth]??1)):tier?Math.round(baseHp*tier.hp):baseHp;
+    const tunedHp=run.hardMode?Math.max(Math.round(baseHp*1.25),Math.round((220+depth*32)*(elite?1.15:1)))*(tuning?.hp[depth]??1):baseHp;
+    const maxHp=Math.round(tunedHp*(tier?.hp??1));
     const armor=mob.armor+difficulty.armor+boost.armor+routeArmor+(checkpoint && depth>=4 ? 2 : 0)+(stage===32&&depth>=4?1:0);
-    const baseAttack=(attack+Number(promoted))*(tier?.attack??1);
+    const baseAttack=attack+Number(promoted);
     const hardCaster=run.hardMode&&index<Math.min(hardElites,depth===5?2:1);
     const hardProjectile=hardCaster?spellChoices.splice(Math.floor(spellRng()*spellChoices.length),1)[0]:null;
-    run.enemies.push({...mob,...point,id,elite,hardCaster,hardProjectile,hardCastAt:3+index*4,hp:maxHp,maxHp,attack:run.hardMode?Math.max(baseAttack*1.16,30+depth*4)*(tuning?.attack[depth]??1):baseAttack,
+    run.enemies.push({...mob,...point,id,elite,hardCaster,hardProjectile,hardCastAt:3+index*4,hp:maxHp,maxHp,attack:(run.hardMode?Math.max(baseAttack*1.16,30+depth*4)*(tuning?.attack[depth]??1):baseAttack)*(tier?.attack??1),
       armor:(armor+Number(promoted))*(tier?.armor??1),xp:promoted?Math.ceil(experience*1.1):experience,drops});
   }
   return true;
@@ -4363,8 +4364,10 @@ function loot(run) {
         baseId=outfit[Math.floor(chance/.48*outfit.length)]??baseId;
       }
       const purple=run.stageIndex===0?.16:.20;
-      if(chance<purple)quality='rare';
-      else if(chance<purple+.46)quality='forged';
+      if(!run.greenPortal){
+        if(chance<purple)quality='rare';
+        else if(chance<purple+.46)quality='forged';
+      }
     }
     if(quality==='common')quality='forged';
   }
@@ -4597,14 +4600,14 @@ const portalTier=portal=>portalTiers[portal?.tier]??portalTiers.green;
 function restoreGreenPortal(record){
   return Number.isInteger(record?.stageIndex)&&routeStages[record.stageIndex]?.floors.length===6
     &&record.preview!==true&&Number.isFinite(record.expiresAt)&&record.expiresAt>Date.now()
-    ? {stageIndex:record.stageIndex,expiresAt:record.expiresAt,tier:Object.hasOwn(portalTiers,record.tier)?record.tier:'green'}:null;
+    ? {stageIndex:record.stageIndex,expiresAt:record.expiresAt,tier:Object.hasOwn(portalTiers,record.tier)?record.tier:'green',hardMode:record.hardMode===true}:null;
 }
 const currentGreenPortal=()=>restoreGreenPortal(save.greenPortal);
-function offerGreenPortal(stageIndex,roll=Math.random){
+function offerGreenPortal(stageIndex,roll=Math.random,hardMode=false){
   if(currentGreenPortal()||routeStages[stageIndex]?.floors.length!==6||roll()>=.10)return false;
   const color=roll();
   const tier=color<1/3?'green':color<2/3?'gold':'red';
-  save.greenPortal={stageIndex,expiresAt:Date.now()+greenPortalLifetime,tier};
+  save.greenPortal={stageIndex,expiresAt:Date.now()+greenPortalLifetime,tier,hardMode};
   return true;
 }
 function drawGreenPortal(ctx,time){
@@ -8617,7 +8620,7 @@ function finish(death, rescued = false) {
   if (!death) {
     if (run.pet) save.bonds[run.pet.id] += run.cleared;
   }
-  if(!death&&!run.hardMode&&!run.greenPortal&&run.cleared===6&&run.stage.floors.length===6&&offerGreenPortal(run.stageIndex)){
+  if(!death&&!run.greenPortal&&run.cleared===6&&run.stage.floors.length===6&&offerGreenPortal(run.stageIndex,Math.random,run.hardMode)){
     result.detail+=' 村莊出現'+portalTier(save.greenPortal).name+'。';
   }
   if(run.greenPortal&&!death&&run.cleared===run.stage.floors.length)result.title=portalTier(run.greenPortal).badge+'挑戰完成';
@@ -9286,7 +9289,8 @@ function loadTombCombat(){
 function startLocalExpedition(stageIndex,portal=false,hardMode=false){
   if(phase!=='camp'||(hardMode&&!hardModeUnlocked(stageIndex,save.stageCleared,save.hardStageCleared)))return;
       const normalStage=routeStages[stageIndex];
-      const stage=hardMode?{...normalStage,name:'困難 · '+normalStage.name}:portal&&normalStage?{...normalStage,name:portalTier(portal).badge+' · '+normalStage.name}:normalStage;
+      const prefix=[hardMode?'困難':'',portal?portalTier(portal).badge:''].filter(Boolean);
+      const stage=normalStage&&prefix.length?{...normalStage,name:[...prefix,normalStage.name].join(' · ')}:normalStage;
       if (!stage?.floors.length || (!portal&&stageIndex>save.stageCleared)) return;
       if(stage.floors[0].spriteMap?.startsWith('route-tomb-'))loadTombCombat();
       const activePotions=selectedPotions().slice();
@@ -9326,7 +9330,7 @@ function startLocalExpedition(stageIndex,portal=false,hardMode=false){
 function departGreenPortal(){
   const portal=currentGreenPortal();
   if(!portal){render();return;}
-  startLocalExpedition(portal.stageIndex,portal);
+  startLocalExpedition(portal.stageIndex,portal,portal.hardMode);
 }
 function openExpedition() {
   if (phase!=='camp') return;
