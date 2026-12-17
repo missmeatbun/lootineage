@@ -2528,8 +2528,10 @@ function transferStarterLightArrow(sourceId,targetId) {
   return {source:without,target:withLightArrow};
 }
 
-function canEngraveMageShield(item,skill){
-  return Boolean(item?.shield&&abilities[skill]?.mageOnly&&classCanUseGearSkill(item,skill,'mage'));
+function canEngraveNonKnightShield(item,skill,classId){
+  if(!item?.shield||!Object.hasOwn(abilities,skill)||!Object.hasOwn(knightSpellTiers,skill))return false;
+  const roles=classId===undefined?['mage','elf']:[classId];
+  return roles.some(role=>(role==='mage'||role==='elf')&&classCanUseGearSkill(item,skill,role));
 }
 function restoreKnightItem(id) {
   if (typeof id!=='string') return false;
@@ -2547,7 +2549,7 @@ function restoreKnightItem(id) {
     const [skill,quality,...suffix]=engraving.split('.');
     const item=items[base];
     if(suffix.length||(quality!==undefined&&(!Object.hasOwn(rarities,quality)||skill==='none')))return false;
-    if(skill!=='none'&&!canEngraveMageShield(item,skill)&&(!canReceiveNewSkill(item,skill)||!spellEligible(base,item,skill)))return false;
+    if(skill!=='none'&&!canEngraveNonKnightShield(item,skill)&&(!canReceiveNewSkill(item,skill)||!spellEligible(base,item,skill)))return false;
     const passive=Object.hasOwn(knightPassives,skill);
     items[id]={...item,ability:skill==='none'||passive?undefined:skill,passive:passive?skill:undefined,skillQuality:quality};
     return true;
@@ -6623,7 +6625,7 @@ function restoreSkillStones(record){
 }
 function itemSkill(item){return item?.passive??item?.ability;}
 function canInlaySkill(item,id,skill){
-  if(save.classId==='mage'&&canEngraveMageShield(item,skill))return true;
+  if(canEngraveNonKnightShield(item,skill,save.classId))return true;
   return canReceiveNewSkill(item,skill)&&spellEligible(id,item,skill)
     &&Boolean(item.classes?.some(role=>classCanUseGearSkill(item,skill,role)));
 }
