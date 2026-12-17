@@ -4452,7 +4452,7 @@ const currentGreenPortal=()=>restoreGreenPortal(save.greenPortal);
 function offerGreenPortal(stageIndex,roll=Math.random){
   if(currentGreenPortal()||routeStages[stageIndex]?.floors.length!==6||roll()>=.10)return false;
   const color=roll();
-  const tier=color<.70?'green':color<.95?'gold':'red';
+  const tier=color<1/3?'green':color<2/3?'gold':'red';
   save.greenPortal={stageIndex,expiresAt:Date.now()+greenPortalLifetime,tier};
   return true;
 }
