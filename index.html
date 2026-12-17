@@ -214,6 +214,9 @@ body[data-phase="combat"] .adventurer-nav{order:4}
 .steps[hidden]{display:none}
 
 .weapon-affixes{color:var(--quality,var(--ink));overflow-wrap:anywhere}
+.item .item-feature{font-weight:700;padding:0 .22em;border-radius:2px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.item .item-feature-skill{color:#b7e6ff;background:#173444}
+.item .item-feature-greater{color:#ffe3a0;background:#463719}
 
 .expedition-route{display:grid;gap:7px}
 .route-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 10px;border:1px solid #49383c;border-radius:5px}
@@ -6442,24 +6445,32 @@ function itemRow(id, kind, index) {
     item.crit && `暴擊率 +${Math.round(item.crit*100)}%`,item.dodge && `閃避 +${Math.round(item.dodge*1000)/10}%`,
   ].filter(stat=>stat&&!item.affixLines?.includes(stat)).join(' · ');
   info.append(element('strong',item.name),element('small',[
-    scroll?'強化卷軸':`底材 ${gearTierLabel[item.gearTier]} · ${rarities[quality].name}`, slots[item.slot], loot ? `${footprint(id,rotation).join(' × ')} 格` : '', item.classes?.map(id=>characterClasses[id].name).join('／'), kind==='bag'?'':item.passive ? `附被動：${knightPassives[item.passive].name}` : item.ability ? `附技能：${abilities[item.ability].name}` : '',
+    scroll?'強化卷軸':`底材 ${gearTierLabel[item.gearTier]} · ${rarities[quality].name}`, slots[item.slot], loot ? `${footprint(id,rotation).join(' × ')} 格` : '', item.classes?.map(id=>characterClasses[id].name).join('／'),
   ].filter(Boolean).join(' · ')),element('small',stats));
   if(item.hardBase){
     const {label,value,min,max}=item.hardBase;
     const recovery=item.hardBase.key==='mana'&&item.hardBase.band>=3?' · 週期回魔 +1':'';
     info.append(element('small','基礎'+label+' '+value+'（'+min+'～'+max+'）'+recovery,'hard-base-roll'));
   }
-  if (item.affixLines?.length) info.append(element('small',item.affixLines.join(' · '),'weapon-affixes'));
-  if(kind==='bag'){
-    const skillId=item.passive??item.ability;
-    const skill=knightPassives[skillId]??abilities[skillId];
-    const icon=skill&&(item.skillQuality?stoneArt(skillId,item.skillQuality):equippedSkillIcon(skillId,skill.name,1));
-    if(icon){
-      const badge=element('span',null,'warehouse-skill');
-      badge.title=skill.name;
-      badge.append(icon,element('span',skill.name));
-      info.append(badge);
+  if(item.affixLines?.length){
+    const affixes=element('small',null,'weapon-affixes');
+    for(const [index,line] of item.affixLines.entries()){
+      if(index)affixes.append(' · ');
+      affixes.append(line.startsWith('✦ ')?element('span',line,'item-feature item-feature-greater'):line);
     }
+    info.append(affixes);
+  }
+  const skillId=item.passive??item.ability;
+  const skill=knightPassives[skillId]??abilities[skillId];
+  if(skill){
+    const badge=element('span',null,'warehouse-skill');
+    const label=kind==='bag'?skill.name:(item.passive?'附被動：':'附技能：')+skill.name;
+    if(kind==='bag'){
+      const icon=item.skillQuality?stoneArt(skillId,item.skillQuality):equippedSkillIcon(skillId,skill.name,1);
+      if(icon)badge.append(icon);
+    }
+    badge.append(element('span',label,'item-feature item-feature-skill'));
+    info.append(badge);
   }
   row.append(loot?lootRotationIcon(item,rotation,'item-icon'):gearIcon(item),info);
   if (kind === 'pending') {
