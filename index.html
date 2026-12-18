@@ -2830,6 +2830,74 @@ const classTalentDescriptions={
   stride:n=>'持遠程武器時，自動移動速度 +'+n+'%',
   closeDefense:n=>'受到貼身物理攻擊時，傷害減少 '+n+'%',
 };
+const darkTalentRows=[
+  [['暗步','physicalDodge',2],['銳刃','critDamage',5],['蓄勢','burnHigh',8]],
+  [['韌步','hp',1],['銳眼','critRate',1],['息脈','mana',2]],
+  [['輕甲習熟','armor',2],['磨刃','primary',2],['養氣','regen',.10]],
+  [['避鋒','physicalDodge',1],['刃痕','critDamage',3],['震脈','burnPower',2]],
+  [['影返','dodgeStrike',8],['雙刃追擊','weaponFollow',1],['凝神','burnDiscount',5]],
+  [['沉著','magicArmor',2],['果決','critRate',1],['護脈','hp',1]],
+  [['落影','physicalDodge',1],['連斬','doubleBonus',3],['脈衝','burnPower',2]],
+  [['負傷不退','hp',1],['快刃','haste',2],['積息','regen',.10]],
+  [['護身步','armor',2],['銳鋒','primary',2],['藏氣','mana',2]],
+  [['暗巷步法','physicalDodge',1],['暴風刃','critDamage',3],['引氣','burnPower',2]],
+  [['抵禦咒力','magicArmor',2],['精準落刃','critRate',1],['深息','regen',.10]],
+  [['影中潛行','physicalDodge',1],['破勢','doubleRankThree',10],['絕境反撲','burnWard',15]],
+  [['柔甲卸力','armor',2],['裂口','primary',2],['守心','hp',1]],
+  [['亂戰步伐','physicalDodge',1],['踏步斬','haste',2],['聚氣','mana',2]],
+  [['影遁','dodgeWard',15],['暴烈刃','critDamage',4],['續脈','regen',.10]],
+  [['暗甲','armor',2],['深斬','doubleBonus',3],['破脈','burnPower',2]],
+  [['影紋護身','magicArmor',2],['雙刃精通','primary',2],['沉息','hp',1]],
+  [['瞬影','physicalDodge',1],['利刃精通','critRate',1],['蓄氣','mana',2]],
+  [['暗影護甲','armor',2],['斷勢','critDamage',4],['會心精研','burnPower',3]],
+  [['無聲步','physicalDodge',2],['極刃','primary',3],['氣脈貫通','regen',.15]],
+];
+const darkTalentDescriptions={
+  physicalDodge:n=>'持雙刀或鋼爪時，實際物理閃避 +'+n+' 個百分點，受原上限限制。',
+  hp:n=>'最大生命 +'+n+'%。',
+  mana:n=>'最大法力 +'+n+'%。',
+  armor:n=>'護甲 +'+n+'%。',
+  magicArmor:n=>'魔防 +'+n+'%。',
+  critDamage:n=>'暴擊傷害 +'+n+' 個百分點。',
+  critRate:n=>'暴擊率 +'+n+' 個百分點，受原上限限制。',
+  regen:n=>'每次自然回魔 +'+n+' 點。',
+  primary:n=>'近戰普攻主擊傷害 +'+n+'%。',
+  haste:n=>'近戰普攻速度 +'+n+'%。',
+  dodgeStrike:n=>'閃避貼身物理攻擊後，下次近戰主擊傷害 +'+n+'%，效果持續 4 秒，冷卻 4 秒。',
+  dodgeWard:n=>'暗影閃避三層時，閃避貼身物理攻擊後，3 秒內首次受到的物理傷害降低 '+n+'%，冷卻 10 秒。',
+  weaponFollow:()=>'雙刀武器追擊機率 +3 個百分點，鋼爪武器追擊傷害從武器傷害的 130% 提高到 145%。',
+  doubleBonus:n=>'雙重破壞的追加傷害 +'+n+'%。',
+  doubleRankThree:n=>'雙重破壞三層時，追加傷害 +'+n+'%。',
+  burnHigh:n=>'施放前生命與法力都高於 70% 時，會心一擊傷害 +'+n+'%。',
+  burnPower:n=>'會心一擊傷害 +'+n+'%。',
+  burnDiscount:n=>'會心一擊消耗法力的比例減少 '+n+' 個百分點，傷害仍依實際消耗計算。',
+  burnWard:n=>'會心一擊施放後，3 秒內首次受到的傷害降低 '+n+'%。',
+};
+function darkDodgeTalents(run,foe){
+  if(run.classId!=='darkelf'||foe.magicAttack||distance(run,foe)>1)return;
+  const {classTalent,dark}=run.stats;
+  if(classTalent.dodgeStrike&&ready(run,'darkDodgeStrike')){
+    run.talentState.darkStrikeUntil=run.tick+seconds(4);
+    spend(run,'darkDodgeStrike',4);
+  }
+  if(classTalent.dodgeWard&&dark.darkEvade===3&&ready(run,'darkDodgeWard')){
+    run.talentState.darkDodgeWardUntil=run.tick+seconds(3);
+    spend(run,'darkDodgeWard',10);
+  }
+}
+function darkTalentDefense(run,foe,damage){
+  if(run.classId!=='darkelf'||!run.talentState)return damage;
+  const {classTalent}=run.stats;
+  const state=run.talentState;
+  const burn=run.tick<(state.darkBurnWardUntil??0)?classTalent.burnWard:0;
+  const dodge=!foe.magicAttack&&run.tick<(state.darkDodgeWardUntil??0)?classTalent.dodgeWard:0;
+  if(burn>=dodge&&burn)state.darkBurnWardUntil=0;
+  else if(dodge)state.darkDodgeWardUntil=0;
+  return damage*(1-Math.max(burn,dodge));
+}
+
+classTalentChoices.darkelf=darkTalentRows;
+Object.assign(classTalentDescriptions,darkTalentDescriptions);
 const classTalentEffects={};
 const otherTalentRows=Object.fromEntries(Object.entries(classTalentChoices).map(([classId,rows])=>[
   classId,rows.map((row,index)=>[(index+1)*5,...row.map(([name,key,amount],choice)=>{
@@ -3188,14 +3256,16 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet) {
     barrierPotency:isMage?potency('holyBarrier'):1,
     meditation:isMage?meditationRates[equippedSkillStacks('meditation',gear)]*potency('meditation'):0,
     summonPotency:isMage?potency('summoning'):1,
-    attackEvery:(weapon.attackEvery??2)/(1+(weapon.attackSpeed??0)+talented.attackSpeed+(projectile?collection?.rangedHaste??0:collection?.meleeHaste??0)),
+    attackEvery:(weapon.attackEvery??2)/(1+(weapon.attackSpeed??0)+talented.attackSpeed+(dark?(classTalent.haste??0):0)+(projectile?collection?.rangedHaste??0:collection?.meleeHaste??0)),
     dark,darkWeapon:weapon.darkWeapon,
-    critMultiplier:(weapon.critMultiplier??rules.critMultiplier)+(dark?[0,.08,.18,.32][dark.darkFury]:0)+equipped.reduce((sum,item)=>sum+(item.critDamage??0),0)+talented.critDamage,
+    critMultiplier:(weapon.critMultiplier??rules.critMultiplier)+(dark?(classTalent.critDamage??0):0)+(dark?[0,.08,.18,.32][dark.darkFury]:0)+equipped.reduce((sum,item)=>sum+(item.critDamage??0),0)+talented.critDamage,
     stunChance:Math.min(1,(weapon.stunChance??0)+knightPassives.impactStun.chance*passive('impactStun')+talented.stunBonus),
     reflectRatio:classId==='knight' ? knightPassives.thornArmor.ratios[equippedSkillStacks('thornArmor',gear)]*potency('thornArmor') : 0,
     magicReduction:knightPassives.shieldDefense.ratio*passive('shieldDefense'),
     swordCounter:classId==='knight'?knightPassives.swordCounter.ratios[equippedSkillStacks('swordCounter',gear)]*potency('swordCounter'):0,
-    crit:Math.min(critCap,rules.critChance+bonus.crit+talented.critBonus), dodge:Math.min(dodgeCap,bonus.dodge+(pet?.kind==='raccoon'?petRate:0)),
+    crit:Math.min(critCap,rules.critChance+bonus.crit+talented.critBonus+(dark?(classTalent.critRate??0):0)),
+    darkBaseDodge:Math.min(.40,bonus.dodge+(pet?.kind==='raccoon'?petRate:0)),
+    dodge:Math.min(dodgeCap,bonus.dodge+(pet?.kind==='raccoon'?petRate:0)+(dark&&weapon.darkWeapon?(classTalent.physicalDodge??0):0)),
   };
 }
 function equippedAbilities(gear,classId) {
@@ -3208,7 +3278,7 @@ function activeSpell(gear,id,classId) {
       darkDouble:'目前觸發率 '+darkDoubleChance(save?.level??1)+'%，普攻傷害 ×'+[1,1.35,1.6,2][rank]+'。',
       darkFury:'暴擊傷害 +'+[0,8,18,32][rank]+' 個百分點。',
       darkFang:'近戰普攻的主擊傷害提高 '+Math.round(darkFangBonus[rank]*100)+'%。',
-      darkBurn:'生命與法力皆高於 10% 時，消耗當前生命與法力各 '+[0,60,75,90][rank]+'%，造成單下物理傷害。冷卻約 6 秒。'};
+      darkBurn:'生命與法力皆高於 10% 時，消耗當前生命 '+[0,60,75,90][rank]+'% 與當前法力 '+([0,60,75,90][rank]-Math.round((classTalentBonuses(Object.values(save.talents),classId).burnDiscount??0)*100))+'%，造成單下物理傷害。冷卻約 6 秒。'};
     return {...ability,detail:details[id]??ability.detail};
   }
   if(id==='mend'&&classId==='mage'&&equippedSkillStacks(id,gear)===3&&equippedSkillStacks('summoning',gear)===3)
@@ -3623,12 +3693,16 @@ function hit(run, enemy, attack, events, style, weaponStats, flat=0, primary=tru
     const ranks=weaponStats.dark;
     const double=ranks.darkDouble&&run.darkRng()<darkDoubleChance(run.level??1)/100;
     const weapon=items[run.darkWeaponId];
-    const trait=weapon?.darkWeapon==='claw'?{chance:.15,scale:1.3}:{chance:.30,scale:.7};
+    const darkTalents=weaponStats.classTalent??{};
+    const pursuit=darkTalents.weaponFollow>0;
+    const trait=weapon?.darkWeapon==='claw'?{chance:.15,scale:pursuit?1.45:1.3}:{chance:pursuit?.33:.30,scale:.7};
+    const shadow=run.tick<(run.talentState?.darkStrikeUntil??0)?darkTalents.dodgeStrike:0;
+    if(shadow)run.talentState.darkStrikeUntil=0;
     const follow=weapon?.darkWeapon&&run.darkWeaponRng()<trait.chance;
-    let message=damageFoe(run,enemy,damage*(1+darkFangBonus[ranks.darkFang])+(weapon?.darkSilver&&enemy.undead?4:0),events,style,crit,weaponStats);
+    let message=damageFoe(run,enemy,damage*(1+darkFangBonus[ranks.darkFang])*(1+(darkTalents.primary??0)+(shadow??0))+(weapon?.darkSilver&&enemy.undead?4:0),events,style,crit,weaponStats);
     if(double&&enemy.hp>0){
       const i=events.length;
-      message=damageFoe(run,enemy,Math.round(damage*([1,1.35,1.6,2][ranks.darkDouble]-1)),events,style)||message;
+      message=damageFoe(run,enemy,Math.round(damage*([1,1.35,1.6,2][ranks.darkDouble]-1)*(1+(darkTalents.doubleBonus??0)+(ranks.darkDouble===3?(darkTalents.doubleRankThree??0):0))),events,style)||message;
       events[i].offhandStrike=true;
     }
     if(follow&&enemy.hp>0){
@@ -3825,7 +3899,7 @@ function step(run, gear, events) {
   for(const id of Object.keys(run.cooldowns)) run.cooldowns[id] = Math.max(0,run.cooldowns[id]-1);
   if (run.tick >= run.shieldUntil) run.shield=0;
   if (run.tick % 4 === 0) {
-    const restore=(2+(stats.manaRegen??0))*(1+(run.potionEffects?.manaRegen??0))*(1+(stats.petManaRegen??0));
+    const restore=(2+(stats.manaRegen??0)+(stats.dark?(stats.classTalent.regen??0)*100:0))*(1+(run.potionEffects?.manaRegen??0))*(1+(stats.petManaRegen??0));
     const formRegen=run.form?.stat==='戰鬥自然回魔'?run.form.power:0;
     run.mp=Math.min(maxMp,run.mp+(run.classId==='mage'?Math.min(3,restore):restore)*(1+formRegen+(stats.collection?.regen??0))*(1+(stats.meditation??0)));
   }
@@ -4010,7 +4084,8 @@ function step(run, gear, events) {
       continue;
     }
 
-    if (dodge > 0 && run.rng() < (stats.dark&&foe.magicAttack?Math.min(.40,dodge):dodge)) {
+    if (dodge > 0 && run.rng() < (stats.dark&&foe.magicAttack?stats.darkBaseDodge:dodge)) {
+      darkDodgeTalents(run,foe);
       events.push({ x:run.x,y:run.y,fromX:foe.x,fromY:foe.y,source:enemy,style:'dodge',hardSpell:hardCast,hardProjectile:hardCast?enemy.hardProjectile:null,text:'閃避',color:'#a9c7d9' });
       continue;
     }
@@ -4028,7 +4103,8 @@ function step(run, gear, events) {
     const minimumPhysical=!foe.magicAttack && run.index>=3 ? foe.attack*Math.max(minimumRatio,goldShieldMinimum) : 0;
     const barrierReduction=holyBarrierRates[stats.barrierRank??0]*(stats.barrierPotency??1);
     const rawDamage=Math.max(foe.attack-defense,minimumPhysical)*(1-reduction)*(1-earthReduction)*(1-closeReduction)*(1-barrierReduction);
-    const raw=talentDefense(run,foe,Math.max(1,run.classId==='knight'&&run.talents?.length?rawDamage:Math.round(rawDamage)));
+    const afterDarkTalent=darkTalentDefense(run,foe,rawDamage);
+    const raw=talentDefense(run,foe,Math.max(1,run.classId==='knight'&&run.talents?.length?afterDarkTalent:Math.round(afterDarkTalent)));
     const previousHp=run.hp, previousShield=run.shield;
     const blocked=Math.min(run.shield,raw);
     run.shield-=blocked;
@@ -5634,9 +5710,13 @@ function darkCast(run,gear,events,id,automatic){
  if(!foe)return '';
  if(id==='darkBurn'){
   if(run.hp<=run.stats.maxHp*.10||run.mp<=run.stats.maxMp*.10)return '';
-  const cost=[0,.60,.75,.90][rank],hp=run.hp*cost,mp=run.mp*cost;
+  const talent=run.stats.classTalent??{};
+  const cost=[0,.60,.75,.90][rank];
+  const high=run.hp>run.stats.maxHp*.70&&run.mp>run.stats.maxMp*.70;
+  const hp=run.hp*cost,mp=run.mp*Math.max(0,cost-(talent.burnDiscount??0));
   run.hp-=hp;run.mp-=mp;
-  const raw=(hp+.4*mp)*[0,.55,.75,2][rank];
+  if(talent.burnWard&&run.talentState)run.talentState.darkBurnWardUntil=run.tick+seconds(3);
+  const raw=(hp+.4*mp)*[0,.55,.75,2][rank]*(1+(talent.burnPower??0)+(high?(talent.burnHigh??0):0));
   const damage=Math.max(1,Math.round(raw-foe.armor*(foe.darkBreakUntil>run.tick?.88:1)));
   damageFoe(run,foe,damage,events,'sword');
  }else{
@@ -5936,6 +6016,11 @@ function restartCharacter(restore) {
     ...save,
     ...Object.fromEntries(characterFields.map(field=>[field,structuredClone(target[field])])),
     contractBoard:restoreBoard(target),
+    ...(classId==='darkelf'?{talents:Object.fromEntries(darkTalentRows.flatMap((options,index)=>{
+      const level=(index+1)*5;
+      const id=target.talents?.[level];
+      return level<=target.level&&talentRowsFor(classId)[index].slice(1).some(([valid])=>valid===id)?[[level,id]]:[];
+    }))}:{}),
     characterRestarts:{...backups,[classId]:previous},
   };
   try {
@@ -7912,6 +7997,7 @@ function renderTalents() {
   reset.disabled=!total||phase!=='camp'||save.gold<cost;
   heading.append(reset);
   board.replaceChildren(heading);
+  if(save.classId==='darkelf')board.append(element('p','每 5 級三選一。每層依序為高閃、暴擊雙擊、會心一擊。'));
   if (!eligible) board.append(element('p','升到 5 級後可選擇第一層天賦。','empty'));
   for(const [level,...options] of unlockedRows) {
     const chosen=save.talents[level];
