@@ -960,7 +960,9 @@ body button:is([data-action="close-dialog"],.lineage-close):is(:hover,:active,:f
 }
 #expedition-route .route-card:has(button:not(:disabled)){border-color:#c5a56e}
 #expedition-route .route-card-info{min-width:0}
-#expedition-route .route-card-actions{flex:none}
+#expedition-route .route-card-actions{flex:none;display:grid;justify-items:center;gap:6px}
+.route-auto-six{display:flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap}
+.route-auto-six input{margin:0}
 #expedition-route .route-card-actions button{min-width:64px;padding-inline:10px;white-space:nowrap}
 #expedition-route .route-card small{color:#e0d8c8;overflow-wrap:anywhere}
 #expedition-route .route-drop-quality{color:var(--grade);font-weight:700}
@@ -4610,12 +4612,13 @@ function matchesLootPackFilter(entry,filter){
   if(filter.startsWith('skip:'))return quality!==filter.slice(5);
   return lootQualityRank(entry)>=rarities[filter].bonus;
 }
-function packPending(run,filter='common'){
+function packPending(run,filter='common',limit=Infinity){
   const packed=new Set();
   const ordered=run.pending.map((item,index)=>({item,index}))
     .filter(({item})=>matchesLootPackFilter(item,filter))
     .sort((a,b)=>lootQualityRank(b.item)-lootQualityRank(a.item));
   for(const {item,index} of ordered){
+    if(packed.size>=limit)break;
     const expedition=expeditionLootPlacement(run,item);
     if(expedition){
       run.bag.push(expedition);
@@ -8510,6 +8513,32 @@ function renderRoutes() {
     if(hard)previousHardStage=stage.name;
     const actions=element('div',null,'route-card-actions');
     actions.append(enter);
+    if(unlocked&&cleared&&stage.floors.length===6){
+      const label=element('label',null,'route-auto-six');
+      const auto=element('input');
+      auto.type='checkbox';
+      label.append(auto,'打完結算');
+      actions.append(label);
+      const batchLabel=element('label',null,'route-auto-six');
+      const batch=element('input');
+      batch.type='checkbox';
+      batch.className='route-auto-batch';
+      batchLabel.append(batch,'連續戰鬥');
+      const rounds=element('select',null,'route-batch-rounds');
+      rounds.setAttribute('aria-label','連續戰鬥場次');
+      for(let count=2;count<=6;count++){
+        const option=element('option',count+' 場');
+        option.value=String(count);
+        rounds.append(option);
+      }
+      rounds.value='6';
+      rounds.hidden=true;
+      batch.addEventListener('change',()=>{
+        auto.disabled=batch.checked;
+        rounds.hidden=!batch.checked;
+      });
+      actions.append(batchLabel,rounds);
+    }
     row.append(element('div',null,'route-card-info'),actions);
     row.firstElementChild.append(element('strong',`${index+1}. ${stage.name}`),element('small',status));
     if (stage.progression) {
@@ -8585,7 +8614,7 @@ function expeditionEquipmentCount(){return run.bag.length+(run.huntingPetBag?.le
 function renderLootLayout(panel,interactive,scrollTop) {
   const tray=element('div',null,'loot-tray');
   const trayHeading=element('div',null,'loot-tray-heading');
-  trayHeading.append(element('h4','本層戰利品 · '+run.pending.length+' 件'));
+  trayHeading.append(element('h4',(run.autoSix?'累積戰利品':'本層戰利品')+' · '+run.pending.length+' 件'));
   if(interactive){
     const pack=button('一鍵打包','pack-all');
     const controls=element('div',null,'loot-pack-controls');
@@ -8666,7 +8695,7 @@ function render() {
   byId('floor-hud-depth').textContent=combat ? `第 ${run.index+1} 層` : '';
   canvas.setAttribute('aria-label',run?'遠征戰場':'說話之島村莊地圖');
   renderReport();
-  byId('depth').textContent = run ? `${run.stage.name} · 第 ${run.index+1} 層` : '第一階段 · 村莊';
+  byId('depth').textContent = run ? `${run.stage.name} · 第 ${run.index+1} 層${run.autoBatch?' · 第 '+(run.batchRuns.length+1)+'／'+run.batchTarget+' 場':''}` : '第一階段 · 村莊';
   byId('location').textContent = run?.floor.name ?? '說話之島村莊';
   byId('steps').replaceChildren(...(run?.stage.floors??[]).map((_,index)=>{
     const current=run.index===index;
@@ -8791,10 +8820,11 @@ function render() {
   } else if (phase === 'cleared') {
     const last = run.index===run.stage.floors.length-1;
     detail = `本趟已收進背包 ${expeditionEquipmentCount()} 件戰利品和 ${run.xp} 經驗。${last ? '遠征已完成。' : `深入會保留目前血量，藥水共用剩 ${run.potionUses} 次。`}`;
-    if(run.pending.length) detail+=' 未裝入背包的裝備會留在這一層。';
+    if(run.pending.length) detail+=run.autoSix?' 請挑選要帶回的裝備，也可以使用一鍵打包。':' 未裝入背包的裝備會留在這一層。';
+    if(run.batchStopped)detail+=' '+run.batchStopped;
     if (run.scrollBag.length) detail+=' 已自動收起 '+run.scrollBag.length+' 張卷軸。';
     if (!last) actions.append(button('深入下一層','next',true));
-    const extract=button('帶戰利品撤離','extract',last);
+    const extract=button(run.autoSix?'確認結算':'帶戰利品撤離','extract',last);
     const overflow=expeditionEquipmentCount()-warehouseSpace();
     if(overflow>0) {
       extract.disabled=true;
@@ -8837,17 +8867,40 @@ function awardExperience(experience) {
 }
 function finish(death, rescued = false) {
   if(!run||phase==='result'||(phase!=='cleared'&&phase!=='rescue'&&phase!=='combat'))return;
+  const finalRun=run;
+  const previous=run.batchRuns??[];
+  if(!death&&expeditionEquipmentCount()+batchEquipmentCount(run)>warehouseSpace())return;
+  const settlements=previous.map(completed=>settleExpedition(completed,false,false));
+  settlements.push(settleExpedition(finalRun,death,rescued));
+  result=settlements.at(-1);
+  if(finalRun.autoBatch){
+    const kept=settlements.flatMap(entry=>entry.kept);
+    const experience=settlements.reduce((sum,entry)=>sum+entry.experience,0);
+    const cleared=previous.length+Number(!death&&finalRun.cleared===6);
+    result={
+      title:'連打結算 · 完整通關 '+cleared+'／'+finalRun.batchTarget+' 場',
+      detail:settlements.map((entry,index)=>'第 '+(index+1)+' 場 · '+entry.detail).join(' ')+(finalRun.batchStopped?' '+finalRun.batchStopped:''),
+      kept,
+      rows:[['總入庫件數',String(kept.length)],['總經驗','+'+experience],...result.rows.filter(([label])=>label==='抵達樓層'||label==='回收費用')],
+    };
+  }
+  persist();
+  phase='result';
+  log(result.detail);
+  render();
+}
+function settleExpedition(run,death,rescued) {
   const carried = [...run.bag,...(run.huntingPetBag??[]),...run.scrollBag];
   const recovered = death && !rescued ? deathItems(carried,run.seed,run.index) : carried;
   const retained = recovered.filter(({id})=>items[id].slot!=='scroll');
   const scrolls = recovered.filter(({id})=>items[id].slot==='scroll');
   const survived = retained.length;
-  if (!death && survived > warehouseSpace()) return;
   const count = survived;
-  if(rescued)save.gold-=rescueCost();
+  const fare=rescued?rescueCost():0;
+  if(rescued)save.gold-=fare;
   save.bag.push(...retained.map(entry=>entry.id));
-  result = { title: death ? '遠征失敗' : '安全撤離', detail: death
-    ? `陣亡後帶回 ${count} 件裝備，失去 ${expeditionEquipmentCount()-survived} 件裝備。`
+  const result = { title: death ? '遠征失敗' : '安全撤離', detail: death
+    ? `陣亡後帶回 ${count} 件裝備，失去 ${run.bag.length+(run.huntingPetBag?.length??0)-survived} 件裝備。`
     : `帶回 ${count} 件裝備，可回村出售。` };
   if (scrolls.length) {
     save.bag.push(...scrolls.map(({id})=>id));
@@ -8870,7 +8923,7 @@ function finish(death, rescued = false) {
     const progress = save.mastery[id] ?? {level:1,xp:0};
     save.mastery[id] = { ...progress, xp:progress.xp+value };
   }
-  if (rescued) result.detail += ` 已支付 ${rescueCost()} 金幣回收裝備。`;
+  if (rescued) result.detail += ` 已支付 ${fare} 金幣回收裝備。`;
   if (!death) {
     if (run.pet) save.bonds[run.pet.id] += run.cleared;
   }
@@ -8910,19 +8963,51 @@ function finish(death, rescued = false) {
   result.rows=[
     ...(materials?[['靈魂石碎片',String(materials)]]:[]),
     ['抵達樓層',`第 ${run.index+1} 層`],['入庫件數',String(count)],
-    ...(rescued?[['回收費用',String(rescueCost())]]:[]),
+    ...(rescued?[['回收費用',String(fare)]]:[]),
     ['經驗',`+${experience}${levelsGained ? ` · 升 ${levelsGained} 級` : ''}`],
     ['找到的裝備總值',String(run.foundValue)],['入庫裝備價值',String(result.kept.reduce((sum,entry)=>sum+items[entry.id].value,0))],
   ];
-  persist();
-  phase = 'result';
-  log(result.detail);
+  return {...result,experience};
+}
+function batchEquipmentCount(run){
+  return (run.batchRuns??[]).reduce((sum,entry)=>sum+entry.bag.length+(entry.huntingPetBag?.length??0),0);
+}
+function packAutoLoot(){
+  run.pending=run.autoLoot;
+  packPending(run,lootPackFilter,Math.max(0,warehouseSpace()-batchEquipmentCount(run)-expeditionEquipmentCount()));
+  run.autoLoot=[];
+  run.pending=[];
+}
+function completeAutoFloor(){
+  run.autoLoot.push(...run.pending);
+  run.pending=[];
+  if(run.index+1<run.stage.floors.length){
+    enter(run.index+1);
+    return;
+  }
+  if(run.autoBatch&&run.batchRuns.length+1<run.batchTarget){
+    if(startLocalExpedition(run.stageIndex,false,run.hardMode,true,run.batchTarget,[...run.batchRuns,run]))return;
+    run.batchStopped='下一場未能出發，請挑選已取得的戰利品。';
+  }
+  run.pending=[...(run.batchRuns??[]).flatMap(entry=>entry.autoLoot),...run.autoLoot];
+  run.autoLoot=[];
   render();
 }
 function checkFloor() {
   if (!run.hp) {
+    if(run.autoSix){
+      let space=warehouseSpace();
+      for(const previous of run.batchRuns??[]){
+        previous.pending=previous.autoLoot;
+        packPending(previous,lootPackFilter,space);
+        previous.pending=[];
+        previous.autoLoot=[];
+        space-=previous.bag.length+(previous.huntingPetBag?.length??0);
+      }
+      packAutoLoot();
+    }
     void playLineageSound(lineageVoices[run.classId].death,0,.65);
-    if (!run.bag.length && !run.scrollBag.length) finish(true);
+    if (!expeditionEquipmentCount() && !run.scrollBag.length) finish(true);
     else {
       phase = 'rescue';
       log('遠征者陣亡。');
@@ -9391,10 +9476,11 @@ document.addEventListener('click', event => {
       render();
     } else if(action==='enter-green-portal'){
       departGreenPortal();
-    } else if(action==='depart-hard'){
-      startLocalExpedition(Number(index),false,true);
-    } else if (action==='depart') {
-      startLocalExpedition(Number(index));
+    } else if(action==='depart-hard'||action==='depart'){
+      const row=control.closest('.route-card');
+      const auto=row?.querySelector('.route-auto-six input')?.checked;
+      const rounds=row?.querySelector('.route-auto-batch')?.checked ? Number(row.querySelector('.route-batch-rounds').value) : 0;
+      startLocalExpedition(Number(index),false,action==='depart-hard',auto,rounds);
     } else if(action==='lock-gear'){
       const position=Number(index),id=save.bag[position];
       if(!id||!Object.hasOwn(slots,items[id].slot))return;
@@ -9544,20 +9630,20 @@ function loadTombCombat(){
   script.onerror=()=>{tombCombatLoad=null;script.remove();};
   document.head.append(script);
 }
-function startLocalExpedition(stageIndex,portal=false,hardMode=false){
-  if(phase!=='camp'||(hardMode&&!hardModeUnlocked(stageIndex,save.stageCleared,save.hardStageCleared)))return;
+function startLocalExpedition(stageIndex,portal=false,hardMode=false,autoSix=false,batchTarget=0,batchRuns=[]){
+  if((batchRuns.length?phase!=='cleared':phase!=='camp')||(hardMode&&!hardModeUnlocked(stageIndex,save.stageCleared,save.hardStageCleared)))return;
       const normalStage=routeStages[stageIndex];
       const prefix=[hardMode?'困難':'',portal?portalTier(portal).badge:''].filter(Boolean);
       const stage=normalStage&&prefix.length?{...normalStage,name:[...prefix,normalStage.name].join(' · ')}:normalStage;
       if (!stage?.floors.length || (!portal&&stageIndex>save.stageCleared)) return;
       if(stage.floors[0].spriteMap?.startsWith('route-tomb-'))loadTombCombat();
-      const activePotions=selectedPotions().slice();
+      const activePotions=batchRuns.length?batchRuns[0].expeditionPotions.slice():selectedPotions().slice();
       const cost=potionCost(activePotions);
       if(cost>save.gold){
-        renderExpeditionPotions(true);
-        return;
+        if(!batchRuns.length)renderExpeditionPotions(true);
+        return false;
       }
-      byId('expedition-dialog').close();
+      if(!batchRuns.length)byId('expedition-dialog').close();
       const seed = crypto.getRandomValues(new Uint32Array(1))[0];
       const stats = characterStats(save.gear,{...save.attrs,str:(save.attrs.str??0)+(collectionComplete(0)?2:0)},selectedTalents(),save.classId,save.mastery,activeHuntingPet());
       const form=equippedFormBonus();
@@ -9568,7 +9654,10 @@ function startLocalExpedition(stageIndex,portal=false,hardMode=false){
         const sprite=huntingPet.kind==='rabbit'?window.lootineageHuntingRabbit:originalSprites?.mobs.sourceMob45043;
         if(sprite)routeImage('original:hunting-pet:'+huntingPet.kind,sprite.image);
       }
-      run = { hardMode,level:save.level,darkWeaponId:save.gear.weapon,darkRng:random(seed^0xDE431),darkWeaponRng:random(seed^0x517B1),greenPortal:portal||null,form,autoCastRules:structuredClone(save.autoCastRules),seed, stage, stageIndex, replay:stageIndex<save.stageCleared, bagWidth:expeditionBagWidth(), classId:save.classId, heroSprite:activeHeroSprite(), talents:selectedTalents(), stats, hp:stats.maxHp, mp:stats.maxMp, potionUses:rules.potionUses, foundValue:0, bag:[], pending:[], xp:0,
+      const replayCleared=stageIndex<(hardMode?save.hardStageCleared:save.stageCleared);
+      const canAuto=!portal&&replayCleared&&stage.floors.length===6;
+      batchTarget=canAuto&&Number.isInteger(batchTarget)&&batchTarget>=2&&batchTarget<=6?batchTarget:0;
+      run = { autoSix:Boolean((autoSix||batchTarget)&&canAuto),autoBatch:Boolean(batchTarget),batchTarget,batchRuns,autoLoot:[],hardMode,level:save.level,darkWeaponId:save.gear.weapon,darkRng:random(seed^0xDE431),darkWeaponRng:random(seed^0x517B1),greenPortal:portal||null,form,autoCastRules:structuredClone(save.autoCastRules),seed, stage, stageIndex, replay:stageIndex<save.stageCleared, bagWidth:expeditionBagWidth(), classId:save.classId, heroSprite:activeHeroSprite(), talents:selectedTalents(), stats, hp:stats.maxHp, mp:stats.maxMp, potionUses:rules.potionUses, foundValue:0, bag:[], pending:[], xp:0,
         kills:0, elites:0, cleared:0, spellPity:save.spellPity, spellPityHits:save.spellPityHits, mastery:save.mastery, masteryXp:{}, pet:save.activePet ? {id:save.activePet,bond:save.bonds[save.activePet]} : null };
       save.gold-=cost;
       run.santaHatRng=random(seed^0x53a17);
@@ -9584,6 +9673,7 @@ function startLocalExpedition(stageIndex,portal=false,hardMode=false){
       if(portal||activePotions.length)persist();
       play(true);
       enter(0);
+      return true;
 }
 function departGreenPortal(){
   const portal=currentGreenPortal();
@@ -9632,7 +9722,8 @@ function frame(now) {
       run.lootRevealUntil=null;
       phase='cleared';
       log(`清除${run.floor.name}，找到 ${run.pending.length} 件戰利品。`);
-      render();
+      if(run.autoSix)completeAutoFloor();
+      else render();
     }
   }else if (phase === 'combat' && now >= nextTick) {
     nextTick = now + rules.tickMs;
