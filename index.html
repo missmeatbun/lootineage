@@ -9807,7 +9807,11 @@ function sendSantaProfile(){
  if(role==='darkelf'){
   const rules=save.autoCastRules?.darkBurn;
   const condition=rule=>rule?.enabled?{enabled:true,op:rule.direction,threshold:rule.percent}:undefined;
-  combat.dark={weapon:stats.darkWeapon,weaponAttack:items[save.gear.weapon].attack,dodge:stats.dodge,
+  const combatTalentKeys=['primary','doubleBonus','doubleRankThree','weaponFollow','regen','dodgeStrike',
+   'dodgeWard','burnHigh','burnPower','burnDiscount','burnWard'];
+  const talents=Object.fromEntries(combatTalentKeys.filter(key=>stats.classTalent[key]>0)
+   .map(key=>[key,stats.classTalent[key]]));
+  combat.dark={weapon:stats.darkWeapon,weaponAttack:items[save.gear.weapon].attack,dodge:stats.dodge,magicDodge:stats.darkBaseDodge,talents,
    double:stats.dark.darkDouble,evade:stats.dark.darkEvade,burn:stats.dark.darkBurn,fury:stats.dark.darkFury,
    fang:stats.dark.darkFang,breakArmor:stats.dark.darkBreak,
    autoBurn:save.autoSpells.includes('darkBurn'),autoBreak:save.autoSpells.includes('darkBreak'),
