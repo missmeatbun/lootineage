@@ -2612,10 +2612,10 @@ function transferStarterLightArrow(sourceId,targetId) {
   return {source:without,target:withLightArrow};
 }
 
-function canEngraveNonKnightShield(item,skill,classId){
-  if(!item?.shield||!Object.hasOwn(abilities,skill)||!Object.hasOwn(knightSpellTiers,skill))return false;
-  const roles=classId===undefined?['mage','elf']:[classId];
-  return roles.some(role=>(role==='mage'||role==='elf')&&classCanUseGearSkill(item,skill,role));
+function canEngraveSkill(item,skill,classId){
+  if(!item||!skillSlots.has(item.slot)||!Object.hasOwn(knightSpellTiers,skill))return false;
+  const roles=item.shield&&classId?[classId]:item.classes??[];
+  return roles.some(role=>classCanUseGearSkill(item,skill,role));
 }
 function restoreKnightItem(id) {
   if (typeof id!=='string') return false;
@@ -2633,7 +2633,7 @@ function restoreKnightItem(id) {
     const [skill,quality,...suffix]=engraving.split('.');
     const item=items[base];
     if(suffix.length||(quality!==undefined&&(!Object.hasOwn(rarities,quality)||skill==='none')))return false;
-    if(skill!=='none'&&!canEngraveNonKnightShield(item,skill)&&(!canReceiveNewSkill(item,skill)||!spellEligible(base,item,skill)))return false;
+    if(skill!=='none'&&!canEngraveSkill(item,skill))return false;
     const passive=Object.hasOwn(knightPassives,skill);
     items[id]={...item,ability:skill==='none'||passive?undefined:skill,passive:passive?skill:undefined,skillQuality:quality};
     return true;
@@ -6797,10 +6797,8 @@ function restoreSkillStones(record){
   return Object.fromEntries(Object.entries(record??{}).filter(([key,count])=>readSkillStone(key)&&whole(count)>0));
 }
 function itemSkill(item){return item?.passive??item?.ability;}
-function canInlaySkill(item,id,skill){
-  if(canEngraveNonKnightShield(item,skill,save.classId))return true;
-  return canReceiveNewSkill(item,skill)&&spellEligible(id,item,skill)
-    &&Boolean(item.classes?.some(role=>classCanUseGearSkill(item,skill,role)));
+function canInlaySkill(item,skill){
+  return canEngraveSkill(item,skill,save.classId);
 }
 function stoneArt(skill,quality){
   const icon=element('img');
@@ -6860,7 +6858,7 @@ function inlaySkillStone(entry,key){
   const stone=key?readSkillStone(key):null;
   if(!entry||!stone||phase!=='camp'||!(save.skillStones[key]>0))return false;
   const item=items[entry.id],fee=skillTransferFee(item);
-  if(save.gold<fee||!canInlaySkill(item,entry.id,stone.skill))return false;
+  if(save.gold<fee||!canInlaySkill(item,stone.skill))return false;
   const current=itemSkill(item);
   if(current===stone.skill&&skillQuality(item)===stone.quality)return false;
   if(current&&!confirm('將覆蓋「'+rarities[skillQuality(item)].name+' '+stoneSkill(current).name+'」，消耗 '+fee.toLocaleString('zh-TW')+' 金幣。繼續鑲嵌？'))return false;
@@ -6967,7 +6965,7 @@ function renderSkillWorkshop(board){
       select.replaceChildren(workshopOption('選擇接收技能的裝備'));
       entries.forEach((entry,index)=>{
         const item=items[entry.id];
-        if(!stone||!canInlaySkill(item,entry.id,stone.skill)||(itemSkill(item)===stone.skill&&skillQuality(item)===stone.quality))return;
+        if(!stone||!canInlaySkill(item,stone.skill)||(itemSkill(item)===stone.skill&&skillQuality(item)===stone.quality))return;
         select.append(workshopOption(entry.label+' · '+item.name,String(index)));
       });
       select.disabled=select.options.length===1;
