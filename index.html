@@ -8130,12 +8130,12 @@ function renderSpells() {
       root.append(row);
     }
   }
-  if(!active.length&&!passive.length&&!knightSkills.length&&!sacrificed.length){
+  if(!active.length&&!passive.length&&!equipmentPassives.length&&!sacrificed.length){
     root.append(element('p','目前沒有裝備技能。','empty'));
     return;
   }
   const stats=characterStats(save.gear,save.attrs,selectedTalents(),save.classId,save.mastery);
-  if(passive.length||knightSkills.length)root.append(element('h3','被動技能'));
+  if(passive.length||equipmentPassives.length)root.append(element('h3','被動技能'));
   for(const {id,ability,stacks} of passive){
     const row=element('section',null,'spell-row');
     row.append(skillHeading(id,ability.name,'生效中',stacks),element('p',visibleSkillDetail(id,ability,stacks,stats)),
