@@ -7818,12 +7818,18 @@ function renderAncientUnseal(content){
  const material=element('div',null,'warehouse-skill');
  material.append(gearIcon(items[ancientScrollId],'item-icon'),element('small','古代的卷軸 ×'+save.bag.filter(id=>id===ancientScrollId).length));
  panel.append(element('strong','解封古老裝備'),material);
- const entries=save.bag.flatMap((id,index)=>items[id]?.ancientSeal?[{id,index}]:[]);
+ const stored=new Map();
+ for(const [index,id] of save.bag.entries()){
+   if(!items[id]?.ancientSeal)continue;
+   if(stored.has(id))stored.get(id).count++;
+   else stored.set(id,{id,index,count:1});
+ }
+ const entries=[...stored.values()];
  const selector=element('select');
  selector.id='ancient-seal-select';
  selector.setAttribute('aria-label','選擇封印裝備');
  selector.append(workshopOption('選擇被遺忘的裝備'));
- for(const [index,entry] of entries.entries())selector.append(workshopOption(items[entry.id].name,String(index)));
+ for(const [index,entry] of entries.entries())selector.append(workshopOption(items[entry.id].name+' ×'+entry.count,String(index)));
  const action=button('解封','');
  action.id='ancient-unseal';
  action.disabled=true;
