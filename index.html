@@ -553,12 +553,11 @@ body .expedition>.meters{color:#ece7db}
 }
 .game-drawer .dialog-heading {background:#42414b var(--lineage-pc-stone) repeat}
 .adventurer-nav button:not(:is([data-action="open-character"],[data-action="open-equipment"],[data-action="open-spells"])){background:#2d3038}
-.meters progress{height:17px;border:0;image-rendering:auto}
-.meters #hp{--meter-track:var(--lineage-bar-467);--meter-fill:var(--lineage-bar-468)}
-.meters #mp{--meter-track:var(--lineage-bar-459);--meter-fill:var(--lineage-bar-460)}
-.meters progress,.meters progress::-webkit-progress-bar {background:var(--meter-track) center / 100% 100%}
-.meters progress::-webkit-progress-value{background:var(--meter-fill) left center / 100% 100%}
-.meters progress::-moz-progress-bar{background:var(--meter-fill) left center / 100% 100%}
+.status-meter{position:relative;grid-column:1/-1;display:block;height:15px;background:var(--meter-track) center / 100% 100% no-repeat;isolation:isolate;overflow:hidden}
+.status-meter[data-stat="hp"]{--meter-track:var(--lineage-bar-467);--meter-fill:var(--lineage-bar-468)}
+.status-meter[data-stat="mp"]{--meter-track:var(--lineage-bar-459);--meter-fill:var(--lineage-bar-460)}
+.status-meter::before{content:"";position:absolute;inset:0;background:var(--meter-fill) center / 100% 100% no-repeat;clip-path:inset(0 calc(100% - var(--meter-percent,0%)) 0 0)}
+.status-meter progress{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
 /* Gold-foil headings on the stone interface. */
 body>header .brand h1,body[data-phase="camp"] #location {
   color:#f2cc76;
@@ -1461,7 +1460,7 @@ body #album-dialog[open]:has(#preview-forge:not([hidden]).batch-results){display
 <div id="floor-hud" class="floor-hud" hidden>
 <span id="floor-hud-depth"></span><progress id="floor-hud-bar" aria-label="本層擊倒進度"></progress><b id="floor-hud-count"></b>
 </div>
-<div class="meters"><div><span>生命</span><b id="hp-text"></b><progress id="hp"></progress></div><div><span>法力</span><b id="mp-text"></b><progress id="mp"></progress></div></div>
+<div class="meters"><div><span>生命</span><b id="hp-text"></b><span class="status-meter" data-stat="hp"><progress id="hp"></progress></span></div><div><span>法力</span><b id="mp-text"></b><span class="status-meter" data-stat="mp"><progress id="mp"></progress></span></div></div>
 <nav class="adventurer-nav" aria-label="旅人選單">
 <button type="button" data-action="open-equipment" aria-haspopup="dialog" aria-controls="equipment-dialog"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAFZ0lEQVR4nL2XMXTaSBCGf7kSriAVcoXcyVeJq+AqcKdLRVxBKnBl3MlXESqgsukgFVDZVIEqVmelCqqMqqDu1t2qirZjO93bhfjsS/IM5L0b3j6h1Wr225ndmRGwo6iqGpu5XGyaZpxMJuNd9ezt8lKhUIjv7u7ge57i+74ymUxQKpV2gtga4MxuxMNbF0ndeOzTdR0CotG63BpiQwA1zuVy8f39fawXLNxMXTiuC/uyF5+1LuPZguLqxgV0A1++fIlzhcLGID8EED4tlatxozeIL6/v4sbgGu3BBIQBnuNgPOwCHAgIRUAYSEgwGnbhjMfwCcPNrQt78CFuDT7GdqsXW+VqnEymfwj1DCCdycgV1a+ukTSycGdzdLpt3AxHICRA3tCQyxoI/DlYFIJ4LhiZgQRE9hVzeRSzOhYBgTOdYjh8j1mwkO6qta9QbVzG6YwRfwcgdvRZoxUXaxfwffHyWCo0NA2TQQ+Luw9yssPDQzQvzlGu2bAv6mg1bNi1GoZX79Ab3GDYv8LBwYHyadzH5+sebgY95A0djBIEcx9hxFGqN6Trvp2cPcMw4rvF39AME0ZKRc3KolEtoV2vyBUPux3s7+8rnU5H4ZwrnDHFNHVcvOtj7AVwAoqr2xlKeQMsfFCE0m63q7x69UrpNi9gaCnYlTeoWjmUshqKRhLVShVRFEHsq71er4d+u43m29dK8/xUOT09VU5OTpTj42P5fzweK48uSqfjj5/v44CE8PwZ5jMPruPA83zMKPD169dYLOjb+Ol0KnUIXUKn1P36tfLbwb5Sq9XQbrexJx6OR+8VbCAhYzi/aMKZToAlA+cROGeIKIXjzeAzIJlOb6IKo9FIgm0XBzhXgCXCwEfwyUVICPiSw/dcBK6DgBCQINhK5Q6RMLG6qKoAAmeRvGWcgxKKMAw3suYvACyRTOtI6vrqljFoaQ16xgAl261+JwBGCJBQwaNIBiOJxCMsOUPge/8DQPigmIYBNaUhaehIGyZSqRR0LQ3PmW5l/p0AhOhpFWoyBatUht1qo9HqyfO+i2wFIHK/kHa/j3rdRj6Xh6br0DQN9XoN4pllWVtlxK0Abm9v5XV6OxcwyOiGCOMglMIjq9PQu/6wjcrNAUSKFSuN5Dngqx/nciOqom+5HqgmkLM2L042BrAqdSyWgPQ0x+MJeCpUNLaEVapuqnYzgEzGiNW0Dn0dgxiPZHvKkEisLCFaStdhmLmNrLARQLFSRSKhIqQRFoRCRQI04mAseoQRU/MlZHIydF24YRPVmwCocbZYRME8wtHhoZzINHTQBwoaMVDKZYsiBi0B/HV6ogRzD1apAqgvV8svAhQsC6ViFn8caSLzKUd6SlY9IX1AFFIwtm58dQoymUx8fnKspFQVVullK7wIUDmzUfnzDZhIMuu6LqCRDMUsEqk4lKuPotWOqNfr8nr8+yHKtfqvAaiibOIcn9Yh1jCymNElmu0ulpyD0dXqw5DA931MFlQGJSmcKa7ryDpzZ4BSuYbTt38+3pt5E/12R+Z8ziiikIASgmXEQII5xqMbWJb1OH7UaSqVSm13C5hH5roIWQmLIjiOI1dPRDHCGbRkSk7OWIgg8OHT5wFC5IydAApWKU6oz/tUNSHLMFHliq8hLSOyYhJW0QKZz6U1aEjx9Ftx5s1g2/ZP3fBTgHwuh5nrPOsTkVfXj8D4EjXbxmw8xLjbVHTDQC6fl2O0b4XKWvy5L1P21gDT8QhPK2IhznQIs1hAtX4BTogw+6oM7zRRqdsolSsY9vtgjP3rtodA6bY72wMEQfB9ccGY4tyMUKmU0e82H7vDwFccx4XrTKRF/vta+PADXWv5B4dExq8uRxqHAAAAAElFTkSuQmCC" alt=""><span class="nav-label">裝備</span><span class="nav-badge" id="loot-indicator" hidden></span></button>
 <button type="button" data-action="open-character" aria-haspopup="dialog" aria-controls="character-dialog"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAaCAYAAADWm14/AAAFnklEQVR4nK2WL1TkShaHv4wqXMUljqwLLjzV7ejnsqsyo3qeglEwrlkFq6AVtIOnaBSgoNVO3HSr6TjiJjJxiUu5Lpc9VezrM+/AHOb9uSbd9e9++d1b94Yoirr7m6tOCNEBeJ7Xff580YVhaP//HSal7L58ue/CcNOeaXzd35x1Ozs73ZvBYICg5HzUsxOfrhLah49cnO3+Xf65ubmCYszVgYsQdKNRDKpgMIh5kyQJ6BopfOJBQDa7pmxAVNecnZ38ZRX29/e7fpCzTHPyZU48iAilQLUNcTzgzWRyyYYM0CiSnR1aAlwJ+bLgfV9hQvRnnZswnh6/Jb0csyGglSFJ3ENrRRBGTO/ueDOb3Tml8k1kAEW43cPzBUIK5rcTPj2c2Bj+GYD7+xvK9BClsGdG2xGslAk1LRG/TibOG7Pw9PSUsJ+gVE3TghYBwmiioUz/bee/tU1PdlHoraHM73DT+x3kyclJ5+sZ2TxHSgHCo6qF9RGEMePx2K6zAFVVObcPZmFAqxoaHSA2QAphQzHcaUniuAs3Zbc/7HWDfkDgufSizc7CBD69bR8zZ2B6UdQdHyek07FVUmxoGgJWqkEIn3nekue5swYwdn19iQj66Lambs37e3bchuJ6zNXVPvHbmEpBowVFWRMGLtuhT/bVKCdoFPSigE+frnic/mKlF0+HUGuXpq3xIvP2/1krtQbQWjuTy1t6g5i6KalXviU3SqhWs5z+wrCnONkVXIxcTs6PSOcly6Lm6Di2Y0dDzfuoZDn92Wa8/O3tdUBd1kTbPa6vU+vrGYCxbLFwilrgm1vQCEvOylYOVK0o5inFfEE6TQnFgtPzA0YHEaGek85SimVOWTY0tUK4RsWnvY+1tAmO7GOS/lufvwMwNh5PGCSJJS7Mxg1NuCVJK49pJigagfQFeZoS6lv64smpdM0c3GWC6cKzqnkuNK1HUZQkyZDDw8NnN+UZgFLKubzOiZM+aQ51DRqX+aOg0ZLpUnJ8K6yj5bIiLxSXqbZj06VH2XooBGkujdTMC4iiLRa5omka51UAY7PZzHF1jS4rGiWY3K4QQrNa6f9fT02aC+7mVmOyUtqxJ9GVfdZaMnkAqSvi7RWTyeSZ8+8CGCuKBVFgsloyzzUbaLSGRj09TUIKgZ27OnjaUzWalQa90pS1JtqSBD5UXxffc/N9gJIY4Xu2LJ+fBBSVpmk0cSS4Hwl7xfIKZjnObK74ciHZTaQFNGtHo4CDRJDXgsem98cBdndjFl/h/VgRB4r/3g+4P/O4GhnpFWmBo8HKaiA+HDec7wo+X4XcXESM+jUfJoplKUiGyR8D6PV6XZHPWZm4Ssk/PxZU86W9SdsfGu4ynsUzq3D+8a6iLVtCUfLusKJsJb4QpLM7hsPkxX7yIsDeXsxstsR1BWhFreDjr8rJ6g1Oz0emwDw7zHxLjI52qfD56UPjmGrqCg0bkC1L4jj6MQU2Nzc7oWtUrdEreJsMbDndlHRFVjCIPJLhrhlbQ3jSNCfJQeySzjJ2Y9kd7QWEWwG61fZulHlGr/e8tT8DODzcY/aQ2t/Sdbm8TulHEPcFOz1JUSvSNCUIvfUeVwqyvHHm2SPDOCSQtgMwXxa2kAa+ZJYuSZLB6wrc3qaE21uEpsnkheN5gsAXxPEQ7cf8/K+x01SVY2rCb1Y2jQ3Bu48LZ7aEvYPYVC+iyKNqlGMaimlSi0XxOkCWZU5RrpgtCptovitYteBuutzN8rWMVaXWiai1SUrNTi/q5nnJ2/d3hIHE9107ny4Kx1TRNE1/tBIu1gt9KXB9wTIvKYrCybL8xYpmIBZZ7iilnaLRtkIa5V4681WAb81zhfm2Y5Y+vrb0WxiaVhN44tW1rwKY1hz2A7KsevENXgQAx4QiCP2/DoDNZvWjvteWLhtarV9d9z+68Nul/0/oPQAAAABJRU5ErkJggg==" alt=""><span class="nav-label">角色</span><span class="nav-badge" id="point-indicator" hidden></span></button>
@@ -1888,7 +1887,7 @@ const pets = {
 const petRank = bond => Math.min(4,1+Math.floor(bond/3));
 
 const knightPassives={
-  bodyStrength:{name:'體魄強健',detail:'增加力量。三層可雙持雙手近戰武器。'},
+  bodyStrength:{name:'體魄強健',detail:'增加力量。騎士疊到三層可雙持雙手近戰武器。'},
   impactStun:{name:'衝擊之暈',chance:.10,detail:'普攻額外有 10% 機率暈眩，可與鈍器疊加。'},
   reinforcedArmor:{name:'增幅防禦',armor:2,detail:'護甲 +2。'},
   thornArmor:{name:'尖刺盔甲',ratios:[0,.05,.08,.11],detail:'受到貼身攻擊且實際扣血時，反傷等於自身護甲的 5%、8%、11%，至少 1 點。'},
@@ -2229,7 +2228,7 @@ const skillCommissionTarget=3;
 const skillCommissionSpells=Object.keys(knightSpellTiers).filter(id=>Object.hasOwn(abilities,id)||Object.hasOwn(knightPassives,id));
 const commissionSkill=id=>abilities[id]??knightPassives[id];
 function commissionSkillAllowed(id,classId){
-  return skillCommissionSpells.includes(id)&&(Object.hasOwn(knightPassives,id)?classId==='knight':spellClassAllowed(abilities[id],classId));
+  return skillCommissionSpells.includes(id)&&(Object.hasOwn(knightPassives,id)?passiveClassAllowed(id,classId):spellClassAllowed(abilities[id],classId));
 }
 
 const skillSlots=new Set(['weapon','helmet','armor','gloves','belt','boots','cloak','shirt','offhand']);
@@ -2265,10 +2264,13 @@ function spellEligible(id,item,spell) {
   return true;
 }
 
+function passiveClassAllowed(id,classId){
+  return id==='bodyStrength'||classId==='knight';
+}
 function classCanUseGearSkill(item,id,classId) {
   if(!canEquipItem(item,classId))return false;
   if(abilities[id]?.darkOnly)return classId==='darkelf';
-  if(Object.hasOwn(knightPassives,id))return classId==='knight';
+  if(Object.hasOwn(knightPassives,id))return passiveClassAllowed(id,classId);
   return (!abilities[id]?.mageOnly||classId==='mage')&&(!abilities[id]?.elfOnly||classId==='elf');
 }
 
@@ -3281,7 +3283,7 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet) {
   const knightOffhand=classId==='knight'&&canDualWield(gear,classId,gear.offhand)?items[gear.offhand]:null;
   const swordFamily=id=>['greatsword','relic'].includes(equipmentFamily(id));
   const dualSwordSpeed=knightOffhand&&swordFamily(gear.weapon)&&swordFamily(gear.offhand)?2:1;
-  const bodyStrength=classId==='knight'?bodyStrengthPoints[bodyStrengthRank(gear)]:0;
+  const bodyStrength=bodyStrengthPoints[equippedSkillStacks('bodyStrength',gear)];
   const allocatedStrength=stats.str??0;
   const str=(Math.min(allocatedStrength,36)+Math.floor(Math.max(0,allocatedStrength-36)*.45)
     +equipped.reduce((sum,item)=>sum+(item.str??0),0)+(knightOffhand?.str??0)+bodyStrength)*(1+(collection?.strength??0));
@@ -7017,7 +7019,7 @@ function compareEquipmentSlot(id,slot,before) {
   if (blocked) details.append(element('p','雙手武器已占用副手。','loss'));
   else if (save.gear.offhand && !proposed.offhand) details.append(element('p','副手會收回倉庫。','loss'));
   const known=equippedAbilities(save.gear,save.classId), proposedSpells=equippedAbilities(proposed,save.classId);
-  for (const id of new Set([...known,...proposedSpells,...(save.classId==='knight'?Object.keys(knightPassives):[])])) {
+  for (const id of new Set([...known,...proposedSpells,...Object.keys(knightPassives).filter(id=>passiveClassAllowed(id,save.classId))])) {
     const from=equippedSkillStacks(id,save.gear), to=equippedSkillStacks(id,proposed);
     if (from!==to) {
       const name=(abilities[id]??knightPassives[id]).name;
@@ -7249,7 +7251,10 @@ function updateMeters() {
     const value = run?.[id] ?? max;
     const shownValue = Math.ceil(value), shownMax = Math.ceil(max);
     byId(id).max = max;
-    byId(id).value = value;
+    const meter=byId(id);
+    meter.value=value;
+    const percent=max>0?Math.max(0,Math.min(100,100*value/max)):0;
+    meter.parentElement.style.setProperty('--meter-percent',percent+'%');
     byId(id + '-text').textContent = `${shownValue} / ${shownMax}` + (id==='hp'&&run?.holyBarrier>0 ? ` · 結界 ${Math.ceil(run.holyBarrier)}` : '');
     const paperMeter=byId('doll-'+id);
     paperMeter.max=max;
@@ -7951,11 +7956,10 @@ function renderActiveSkills() {
       : ability.type==='elementPassive' ? '被動' : '';
     if(detail)active.push({id,name:ability.name,stacks,detail});
   }
-  if(save.classId==='knight'){
-    for(const [id,skill] of Object.entries(knightPassives)){
-      const stacks=equippedSkillStacks(id,save.gear);
-      if(stacks)active.push({id,name:skill.name,stacks,detail:'被動'});
-    }
+  for(const [id,skill] of Object.entries(knightPassives)){
+    if(!passiveClassAllowed(id,save.classId))continue;
+    const stacks=equippedSkillStacks(id,save.gear);
+    if(stacks)active.push({id,name:skill.name,stacks,detail:'被動'});
   }
   for(const id of run.expeditionPotions??[]){
     const potion=expeditionPotions[id];
@@ -8031,7 +8035,7 @@ function visibleSkillDetail(id,ability,stacks,stats){
     case 'impactStun':
       return '普攻額外增加 '+percent(ability.chance*strength)+' 暈眩機率，合計 '+percent(stats.stunChance)+'。';
     case 'bodyStrength':
-      return '力量 +'+bodyStrengthPoints[stacks]+'。'+(stacks===3?'可雙持雙手近戰武器。雙持雙手劍時兩手普攻速度加倍，副手獨立揮擊，使用完整傷害。其他雙持組合的副手傷害為 50%。橫掃與反擊只由主手觸發。':'疊到三層可雙持雙手近戰武器。');
+      return '力量 +'+bodyStrengthPoints[stacks]+'。'+(stacks===3?'騎士可雙持雙手近戰武器。雙持雙手劍時兩手普攻速度加倍，副手獨立揮擊，使用完整傷害。橫掃與反擊只由主手觸發。':'騎士疊到三層可雙持雙手近戰武器。');
     case 'reinforcedArmor':
       return '增加 '+Math.ceil(ability.armor*strength)+' 點基礎護甲，目前面板護甲 '+number(stats.armor)+'。';
     case 'shieldDefense':
@@ -8089,8 +8093,8 @@ function autoCastConditionControls(id,enabled,sacrifice=false){
 function renderSpells() {
   const root=byId('spellbook');
   const equipped=equippedAbilities(save.gear,save.classId);
-  const knightSkills=save.classId==='knight'?Object.entries(knightPassives).filter(([id])=>
-    Object.values(save.gear).some(itemId=>itemSkill(items[itemId])===id)):[];
+  const equipmentPassives=Object.entries(knightPassives).filter(([id])=>
+    passiveClassAllowed(id,save.classId)&&Object.values(save.gear).some(itemId=>itemSkill(items[itemId])===id));
   const active=[], passive=[];
   for(const id of equipped){
     const ability=activeSpell(save.gear,id,save.classId);
@@ -8138,7 +8142,7 @@ function renderSpells() {
       ...(ability.darkOnly?[]:[element('small',`目前技能強度 ${Number((equippedSkillPotency(id,save.gear,id==='elfWater'?save.mastery:undefined)*100).toFixed(1))}%`)]));
     root.append(row);
   }
-  for(const [id,ability] of knightSkills){
+  for(const [id,ability] of equipmentPassives){
     const stacks=equippedSkillStacks(id,save.gear);
     const row=element('section',null,'spell-row');
     const status=stacks?'生效中':'需符合裝備條件';
