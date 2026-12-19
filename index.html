@@ -1070,6 +1070,7 @@ body button:is([data-action="close-dialog"],.lineage-close):is(:hover,:active,:f
 .expedition-potion-buy output{min-width:2ch;text-align:center}
 .expedition-potion-prep{margin-bottom:8px;padding:6px 8px;border:1px solid #9c8465;background:#25252bd9}
 .expedition-potion-prep summary{cursor:pointer;color:var(--gold)}
+.expedition-potion-prep:not([open]) .expedition-potion-choices{display:none}
 .expedition-potion-choices{display:flex;flex-wrap:wrap;gap:5px;margin-top:5px}
 .expedition-potion-choices button{display:flex;align-items:center;gap:4px;min-height:38px;padding:3px 6px;font-size:12px}
 .expedition-potion-choices button[aria-pressed=true]{border-color:#ffe1a0;background:#5c482e}
@@ -1081,6 +1082,8 @@ body button:is([data-action="close-dialog"],.lineage-close):is(:hover,:active,:f
 #expedition-dialog > .dialog-heading,#expedition-potions{flex:none}
 .expedition-difficulty{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:7px 10px;border-bottom:1px solid #9b815a;flex:none}
 .expedition-difficulty button{min-height:38px}
+#expedition-difficulty{display:flex;gap:4px;padding:3px 10px}
+#expedition-difficulty button{flex:0 0 auto;min-width:64px;min-height:32px;padding:3px 10px;font-size:13px}
 .expedition-difficulty button[aria-pressed="true"]{outline:1px solid #e6c480;outline-offset:-3px}
 #expedition-dialog > [hidden]{display:none}
 #expedition-potions{margin:0 10px;padding:5px 8px}
@@ -1158,6 +1161,9 @@ body #character-dialog.game-drawer,body #album-dialog.game-drawer{background:#3b
 .preview-form-detail,.preview-form-picker{padding:8px 10px;background:#272d35;color:#eee7d7;border:1px solid #8c7957}
 .preview-form-detail{margin-bottom:8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center}.preview-form-detail p{margin:0;font-size:.82rem;color:#e5cca0}.preview-form-detail button{grid-column:2;grid-row:1/span 2;padding:6px 9px}
 #album-dialog .album-card.selected{box-shadow:inset 0 0 0 3px #ae9056,0 0 0 1px #f5d388}.preview-in-use{color:#f5db9e;font-size:10px}#album-dialog .album-card{min-height:102px}
+.island-entry-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.island-entry-options button{min-height:38px}
+#island-entry:not([open]) .island-entry-options{display:none}
 #expedition-dialog .preview-form-picker{flex:none;margin:6px 9px 0;padding:7px 9px}.preview-form-picker summary{cursor:pointer;color:#ecd49f}.preview-form-picker[open] summary{margin-bottom:6px}
 #preview-expedition-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;max-height:160px;overflow:auto}#preview-expedition-options button{padding:5px;text-align:left;font-size:.83rem}#preview-expedition-options button[aria-pressed=true]{border-color:#f3d19a;color:#f3d19a}
 </style><style>
@@ -1539,7 +1545,7 @@ body #album-dialog[open]:has(#preview-forge:not([hidden]).batch-results){display
 <div class="dialog-heading"><h2 id="expedition-title">傳送師 · 選擇獵場</h2><button type="button" data-action="close-dialog" aria-label="關閉獵場選擇">×</button></div>
 <div id="expedition-difficulty" class="expedition-difficulty" role="group" aria-label="獵場難度"></div>
 <details id="preview-expedition-form" class="preview-form-picker"><summary id="preview-expedition-label">本趟變身 · 骷髏</summary><div id="preview-expedition-options"></div></details>
-<section class="expedition-potion-prep" id="expedition-potions" aria-label="遠征藥劑"></section>
+<details class="expedition-potion-prep" id="expedition-potions" aria-label="遠征藥劑"></details>
 <div class="character-body expedition-route" id="expedition-route" tabindex="0" aria-label="關卡列表"></div>
 </dialog>
 
@@ -8841,7 +8847,7 @@ function renderWarehouse(inventory) {
 function renderExpeditionPotions(rejected=false){
   const selection=selectedPotions();
   const panel=byId('expedition-potions');
-  const heading=element('strong','遠征藥劑 · 已選 '+selection.length+' / 2');
+  const heading=element('summary','遠征藥劑 · 已選 '+selection.length+' / 2');
   const choices=element('div',null,'expedition-potion-choices');
   const available=Object.entries(expeditionPotions).filter(([,potion])=>potionAllowed(potion));
   for(const [id,potion] of available){
@@ -8858,9 +8864,9 @@ function renderExpeditionPotions(rejected=false){
   }
   panel.replaceChildren(heading,choices);
   if(rejected||potionCost(selection)>save.gold){
-    const warning=element('p','金幣不足','loss');
+    const warning=element('span',' · 金幣不足','loss');
     warning.setAttribute('role','status');
-    panel.append(warning);
+    heading.append(warning);
   }
 }
 byId('expedition-potions').addEventListener('change',event=>{
@@ -10147,15 +10153,18 @@ function openExpedition() {
     prepareCombatAudio();
     renderRoutes();
     byId('preview-expedition-form').open=false;
+    byId('expedition-potions').open=false;
     byId('island-entry')?.remove();
     if(save.hardStageCleared>=routeStages.length){
-      const entry=element('div',null,'expedition-difficulty');
+      const entry=element('details',null,'preview-form-picker');
       entry.id='island-entry';
+      const options=element('div',null,'island-entry-options');
       for(const area of islandAreas){
         const control=button(area.name,'');
         control.onclick=()=>startLocalExpedition(routeStages.length-1,false,true,false,0,[],area);
-        entry.append(control);
+        options.append(control);
       }
+      entry.append(element('summary','遺忘之島'),options);
       byId('expedition-route').before(entry);
     }
   }
