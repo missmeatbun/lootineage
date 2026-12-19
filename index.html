@@ -6890,7 +6890,11 @@ function updateMeters() {
   byId('doll-level').textContent=`等級 ${save.level}　經驗 ${Math.floor(experiencePercent)}%`;
   byId('doll-armor').textContent=Math.round(effectiveArmor(run,stats.armor));
   byId('doll-mr').textContent=Math.round(stats.magicArmor);
-  for(const id of Object.keys(attributes))byId('doll-'+id).textContent=save.attrs[id];
+  const equipped=wornItems(save.gear);
+  for(const id of Object.keys(attributes)){
+    const equipmentPoints=equipped.reduce((sum,item)=>sum+(item[id]??0),0);
+    byId('doll-'+id).textContent=Math.round((save.attrs[id]??0)+equipmentPoints);
+  }
   if (phase === 'combat') {
     const busy=Boolean(run.lootRevealUntil);
     const potion = document.querySelector('[data-action="potion"]');
