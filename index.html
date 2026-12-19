@@ -3539,7 +3539,7 @@ function previewKillLoot(run,enemy,events){
     events.push({style:'loot',lootId:card.id,x:enemy.x,y:enemy.y,offset:14,duration:2});
   }
 }
-const islandAreas=[{"name":"巨大鱷魚區","map":["########~~~~~~~~~~~~~~~~","#.........~~~~~~~~~~~~~~","#..........~~~~~~~~~~~~~","#.......~..~~~~~~~~~~~~~","#.........~~~~~~~~~~~~~~","#..........~~~~~~~~~~~~~","#.............~~~~~~~~~~","#.....@.........~~~~~~~~","#................~~~~~~~","#................~~~~~~~","#...............~~~~~~~~","#.......#.........~~~~~~","#...#.....#....B..~~~~~~","#..............~~~~~~~~~","###############~~~~~~~~~"],"monsters":[{"name":"鱷魚","gfx":2355,"boss":false},{"name":"蜥蜴人","gfx":2350,"boss":false},{"name":"蛇女","gfx":2535,"boss":false},{"name":"巨大鱷魚","gfx":2354,"boss":true},{"name":"歐熊","gfx":2368,"boss":false},{"name":"食人妖精","gfx":2357,"boss":false},{"name":"食人妖精王","gfx":2358,"boss":false},{"name":"獨眼巨人","gfx":2361,"boss":false},{"name":"邪惡蜥蜴","gfx":2359,"boss":false}],"terrain":0,"backdrop":"island-media/shore-backdrop.png"},{"name":"巨大牛人區","map":["########################","###########............#","###########............#","###########.........B..#","###########............#","###########............#","#####..................#","###.........@..........#","####...................#","######.................#","#######...............##","#######.............####","#######...........######","########..........######","########################"],"monsters":[{"name":"鏈槌牛人","gfx":2364,"boss":false},{"name":"巨斧牛人","gfx":2365,"boss":false},{"name":"巨大牛人","gfx":2402,"boss":true},{"name":"狼人","gfx":2367,"boss":false},{"name":"萊肯","gfx":2366,"boss":false},{"name":"夏洛伯","gfx":2369,"boss":false},{"name":"楊果里恩","gfx":2370,"boss":false},{"name":"阿魯巴","gfx":2356,"boss":false},{"name":"多羅","gfx":2371,"boss":false}],"terrain":1,"backdrop":"island-media/rock-backdrop.png"},{"name":"巨大飛龍區","map":["########################","########################","######.................#","######.................#","##.....................#","#...................B..#","#......................#","#.........@............#","#......................#","#......................#","#..............#########","###.........############","#####......#############","######....##############","########################"],"monsters":[{"name":"格利芬","gfx":2353,"boss":false},{"name":"龍之谷飛龍","gfx":2362,"boss":false},{"name":"巨大飛龍","gfx":2362,"boss":true},{"name":"卡司特","gfx":2372,"boss":false},{"name":"卡司特王","gfx":2373,"boss":false},{"name":"亞力安","gfx":2360,"boss":false},{"name":"哈維","gfx":2363,"boss":false},{"name":"黑暗精靈","gfx":2435,"boss":false},{"name":"變形怪","gfx":2340,"boss":false}],"terrain":2,"backdrop":"island-media/valley-backdrop.png"}];
+const islandAreas=[{"name":"巨大鱷魚區","map":["########~~~~~~~~~~~~~~~~","#.........~~~~~~~~~~~~~~","#..........~~~~~~~~~~~~~","#.......~..~~~~~~~~~~~~~","#.........~~~~~~~~~~~~~~","#..........~~~~~~~~~~~~~","#.............~~~~~~~~~~","#.....@.........~~~~~~~~","#................~~~~~~~","#................~~~~~~~","#...............~~~~~~~~","#.......#.........~~~~~~","#...#.....#....B..~~~~~~","#..............~~~~~~~~~","###############~~~~~~~~~"],"monsters":[{"name":"鱷魚","gfx":2355,"boss":false},{"name":"蜥蜴人","gfx":2350,"boss":false},{"name":"蛇女","gfx":2535,"boss":false},{"name":"巨大鱷魚","gfx":2355,"boss":true},{"name":"歐熊","gfx":2368,"boss":false},{"name":"食人妖精","gfx":2357,"boss":false},{"name":"食人妖精王","gfx":2358,"boss":false},{"name":"獨眼巨人","gfx":2361,"boss":false},{"name":"邪惡蜥蜴","gfx":2359,"boss":false}],"terrain":0,"backdrop":"island-media/shore-backdrop.png"},{"name":"巨大牛人區","map":["########################","###########............#","###########............#","###########.........B..#","###########............#","###########............#","#####..................#","###.........@..........#","####...................#","######.................#","#######...............##","#######.............####","#######...........######","########..........######","########################"],"monsters":[{"name":"鏈槌牛人","gfx":2364,"boss":false},{"name":"巨斧牛人","gfx":2365,"boss":false},{"name":"巨大牛人","gfx":2402,"boss":true},{"name":"狼人","gfx":2367,"boss":false},{"name":"萊肯","gfx":2366,"boss":false},{"name":"夏洛伯","gfx":2369,"boss":false},{"name":"楊果里恩","gfx":2370,"boss":false},{"name":"阿魯巴","gfx":2356,"boss":false},{"name":"多羅","gfx":2371,"boss":false}],"terrain":1,"backdrop":"island-media/rock-backdrop.png"},{"name":"巨大飛龍區","map":["########################","########################","######.................#","######.................#","##.....................#","#...................B..#","#......................#","#.........@............#","#......................#","#......................#","#..............#########","###.........############","#####......#############","######....##############","########################"],"monsters":[{"name":"格利芬","gfx":2353,"boss":false},{"name":"龍之谷飛龍","gfx":2362,"boss":false},{"name":"巨大飛龍","gfx":2362,"boss":true},{"name":"卡司特","gfx":2372,"boss":false},{"name":"卡司特王","gfx":2373,"boss":false},{"name":"亞力安","gfx":2360,"boss":false},{"name":"哈維","gfx":2363,"boss":false},{"name":"黑暗精靈","gfx":2435,"boss":false},{"name":"變形怪","gfx":2340,"boss":false}],"terrain":2,"backdrop":"island-media/valley-backdrop.png"}];
 const islandWaveCounts=[10,10,10,10,10,10,10,10,10,11];
 const islandEliteCounts=[4,4,5,5,6,6,7,7,7,7];
 const islandInterval=Math.ceil(15000/rules.tickMs);
@@ -3626,7 +3626,7 @@ function islandAdvance(run){
   const bullBoss=bull&&boss;
   const hp=Math.round(source.maxHp*(boss?5:[1.10,1.20,1.30][stepBand])*(crocodile?(boss?1.30:1.25):1)*(bullBoss?(2.5):1));
   const attack=source.attack*(boss?1.4:[1.05,1.10,1.15][stepBand]);
-  run.enemies.push({...source,...point,id:role.gfx===2535?"sourceMob81076":"islandMob"+role.gfx,name:role.name,boss,elite,magicAttack:false,islandArrow:role.gfx===2435,islandWave:number+1,maxHp:hp,hp,attack,
+  run.enemies.push({...source,...point,id:role.gfx===2535?"sourceMob81076":"islandMob"+role.gfx,name:role.name,boss,elite,visualScale:boss?1.7:1,magicAttack:false,islandArrow:role.gfx===2435,islandWave:number+1,maxHp:hp,hp,attack,
    cadence:boss?(bull?6:4):source.cadence,
    islandPhysical:bull?(boss?1.35:1.25):1,
    islandBullBoss:bullBoss,
@@ -5677,18 +5677,19 @@ class PixelWorld {
         this.ctx.stroke();
         this.ctx.restore();
       }
-      if(entity.elite){
+      const visualScale=entity.elite?1.4:entity.visualScale??1;
+      if(visualScale!==1){
         this.ctx.save();
         this.ctx.translate(feetX,feetY);
-        this.ctx.scale(1.4,1.4);
+        this.ctx.scale(visualScale,visualScale);
         this.ctx.translate(-feetX,-feetY);
       }
       const drawn=drawCaveMonster(this.ctx,entity.id,feetX,feetY,pose) ||
         drawRouteMob(this.ctx,entity.id,feetX,feetY,pose);
-      if(entity.elite)this.ctx.restore();
+      if(visualScale!==1)this.ctx.restore();
       if (flash) this.ctx.filter='none';
       if (drawn) {
-        const barY=y-(entity.elite?16:8);
+        const barY=y-(entity.visualScale>1?20:entity.elite?16:8);
         this.box('#231c23',x,barY,12,2);
         if(entity.elite){
           this.ctx.fillStyle='#ffe0a0';
@@ -5902,7 +5903,16 @@ class PixelWorld {
       const sequence=nativeDeath.directions[heading & 7]?.death;
       const frame=this.reduceMotion?(sequence?.length??1)-1:Math.floor(impact/.54*(sequence?.length??1));
       ctx.globalAlpha=Math.min(1,(.78-impact)/.20);
-      drawRouteMob(ctx,event.target.id,Math.round(x),Math.round(y+8),{heading,action:'death',frame});
+      const feetX=Math.round(x),feetY=Math.round(y+8);
+      const scale=event.target.visualScale??1;
+      if(scale!==1){
+        ctx.save();
+        ctx.translate(feetX,feetY);
+        ctx.scale(scale,scale);
+        ctx.translate(-feetX,-feetY);
+      }
+      drawRouteMob(ctx,event.target.id,feetX,feetY,{heading,action:'death',frame});
+      if(scale!==1)ctx.restore();
       ctx.globalAlpha=1;
     }else if (event.killed && !nativeDeath && impact < .26 && !this.reduceMotion) {
       ctx.globalAlpha = .7*(1-impact/.26);
