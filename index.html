@@ -404,6 +404,8 @@ body[data-phase="combat"] .adventurer-nav{order:4}
 .active-skill-strip:not([hidden]){position:absolute;z-index:2;top:8px;right:8px;max-width:calc(100% - 16px);display:flex;gap:3px;pointer-events:none}
 .active-skill{display:grid;justify-items:center;gap:1px;min-width:0;color:#fff1d2;line-height:1.15}
 .active-skill img{width:30px;max-width:100%;aspect-ratio:1;object-fit:contain;border:1px solid #ae8963;border-radius:3px;image-rendering:auto}
+.active-skill-icon-wrap{position:relative;display:grid;place-items:center}
+.active-skill-stack{position:absolute;right:0;bottom:0;min-width:12px;padding:1px 2px;background:#1b1511e8;border:1px solid #c6a16c;border-radius:2px;text-align:center;color:#ffe5aa;font:bold 10px/1.1 sans-serif}
 .active-skill small{padding:0 2px;background:#161317db;font-size:9px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .save-transfer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}.save-transfer p{flex-basis:100%;margin:0}.save-transfer p:empty{display:none}
 .supply-section+.supply-section{margin-top:12px}.supply-section h3{margin:0 0 5px}.supply-row{display:grid;grid-template-columns:32px minmax(0,1fr) max-content max-content;align-items:center;gap:6px;min-height:42px;padding:5px 0;border-bottom:1px solid #463930}
@@ -2945,6 +2947,14 @@ const darkTalentDescriptions={
   burnDiscount:n=>'會心一擊消耗法力的比例減少 '+n+' 個百分點，傷害仍依實際消耗計算。',
   burnWard:n=>'會心一擊施放後，3 秒內首次受到的傷害降低 '+n+'%。',
 };
+function darkEvadeDamageStacks(run){
+  return (run.darkEvadeDamageUntil??0)>run.tick?run.darkEvadeDamageStacks??0:0;
+}
+function recordDarkEvadeDamage(run){
+  if(run.classId!=='darkelf'||run.stats?.dark?.darkEvade!==3)return;
+  run.darkEvadeDamageStacks=Math.min(5,darkEvadeDamageStacks(run)+1);
+  run.darkEvadeDamageUntil=run.tick+Math.ceil(5000/rules.tickMs);
+}
 function darkDodgeTalents(run,foe){
   if(run.classId!=='darkelf'||foe.magicAttack||distance(run,foe)>1)return;
   const {classTalent,dark}=run.stats;
@@ -3376,9 +3386,9 @@ function equippedAbilities(gear,classId) {
 function activeSpell(gear,id,classId) {
   if(classId==='darkelf'&&darkSkills.includes(id)){
     const rank=equippedSkillStacks(id,gear),ability=abilities[id];
-    const details={darkEvade:'閃避上限 '+[40,45,55,70][rank]+'%。',
+    const details={darkEvade:'閃避上限 '+[40,45,55,70][rank]+'%。'+(rank===3?' 成功閃避後傷害提高 10%，最多五層，每次閃避刷新 5 秒。增益生效時受到的傷害提高 20%。':''),
       darkDouble:'目前觸發率 '+darkDoubleChance(save?.level??1)+'%，普攻傷害 ×'+[1,1.35,1.6,2][rank]+'。',
-      darkFury:'暴擊傷害 +'+[0,8,18,32][rank]+' 個百分點。',
+      darkFury:'暴擊傷害 +'+[0,8,18,32][rank]+' 個百分點。'+(rank===3?' 普攻有 10% 機率追加目標最大生命 20% 的傷害，首領改為當前生命的 10%。':''),
       darkFang:'近戰普攻的主擊傷害提高 '+Math.round(darkFangBonus[rank]*100)+'%。',
       darkBurn:'生命與法力皆高於 10% 時，消耗當前生命 '+[0,60,75,90][rank]+'% 與當前法力 '+([0,60,75,90][rank]-Math.round((classTalentBonuses(Object.values(save.talents),classId).burnDiscount??0)*100))+'%，造成單下物理傷害。冷卻約 6 秒。'};
     return {...ability,detail:details[id]??ability.detail};
@@ -3703,6 +3713,7 @@ function createFloor(run,index) {
   }
   Object.assign(run,{
     index,floor,cells,rng,x,y,tick:0,nextAttackTick:2,nextKiteTick:0,destination:null,engaged:null,
+    darkEvadeDamageStacks:0,darkEvadeDamageUntil:0,
     scrollRng:random(run.seed ^ Math.imul(index+1,14263)),
     previewGearKills:previewGearDropKills(pendingEnemies.length,random(run.seed ^ Math.imul(index+1,44257)),run.greenPortal?portalTier(run.greenPortal).equipmentDrops:rules.lootPerFloor),
     previewGearRng:random(run.seed ^ Math.imul(index+1,52817)),
@@ -3961,6 +3972,13 @@ function hit(run, enemy, attack, events, style, weaponStats, flat=0, primary=tru
       message=damageFoe(run,enemy,Math.round(damage*([1,1.35,1.6,2][ranks.darkDouble]-1)*(1+(darkTalents.doubleBonus??0)+(ranks.darkDouble===3?(darkTalents.doubleRankThree??0):0))),events,style)||message;
       events[i].offhandStrike=true;
     }
+    if(ranks.darkFury===3&&enemy.hp>0){
+      run.darkFuryRng??=random(run.seed^0x95d285);
+      if(run.darkFuryRng()<.10){
+        const added=Math.max(1,Math.round(enemy.boss?enemy.hp*.10:enemy.maxHp*.20));
+        message=damageFoe(run,enemy,added,events,'darkFuryProc')||message;
+      }
+    }
     if(follow&&enemy.hp>0){
       const i=events.length;
       message=damageFoe(run,enemy,Math.round(weapon.attack*trait.scale),events,style)||message;
@@ -3972,6 +3990,7 @@ function hit(run, enemy, attack, events, style, weaponStats, flat=0, primary=tru
   return damageFoe(run,enemy,damage,events,style,crit,weaponStats);
 }
 function damageFoe(run,enemy,damage,events,style,crit=false,weaponStats,attacker=run) {
+  if(attacker===run&&run.classId==='darkelf'&&style!=='darkFuryProc')damage*=1+.10*darkEvadeDamageStacks(run);
   if(attacker===run&&style!=='reflect'&&run.stats?.summonRank===3&&run.summons?.some(ally=>ally.hp>0))damage=Math.max(1,damage*.85);
   if(run.hardMode&&run.stageIndex<2&&run.index>=4&&run.summons?.includes(attacker)){
     damage*=run.index===5?.32:.49;
@@ -4363,6 +4382,7 @@ function step(run, gear, events) {
     }
 
     if (dodge > 0 && run.rng() < (stats.dark&&foe.magicAttack?stats.darkBaseDodge:dodge)) {
+      recordDarkEvadeDamage(run);
       darkDodgeTalents(run,foe);
       events.push({ x:run.x,y:run.y,fromX:foe.x,fromY:foe.y,source:enemy,style:'dodge',enemyArrow:enemy.islandArrow&&!hardCast,hardSpell:hardCast,hardProjectile:hardCast?enemy.hardProjectile:null,text:'閃避',color:'#a9c7d9' });
       continue;
@@ -4382,7 +4402,7 @@ function step(run, gear, events) {
     const barrierReduction=holyBarrierRates[stats.barrierRank??0]*(stats.barrierPotency??1);
     const rawDamage=Math.max(incomingAttack-defense,minimumPhysical)*(1-reduction)*(1-earthReduction)*(1-closeReduction)*(1-barrierReduction);
     const afterDarkTalent=darkTalentDefense(run,foe,rawDamage);
-    const raw=talentDefense(run,foe,Math.max(1,run.classId==='knight'&&run.talents?.length?afterDarkTalent:Math.round(afterDarkTalent)));
+    const raw=talentDefense(run,foe,Math.max(1,run.classId==='knight'&&run.talents?.length?afterDarkTalent:Math.round(afterDarkTalent)))*(darkEvadeDamageStacks(run)?1.20:1);
     const previousHp=run.hp, previousShield=run.shield;
     const blocked=Math.min(run.shield,raw);
     run.shield-=blocked;
@@ -5962,8 +5982,8 @@ class PixelWorld {
     }
     ctx.globalAlpha = Math.max(0,Math.min(1,(.72-age)*4));
     ctx.font = event.crit ? 'bold 12px monospace' : 'bold 9px monospace';
-    const text = event.magicImpact ? '✦ '+event.text : event.crit ? event.text+'!' : event.text;
-    const tx = Math.round(x+(event.offhandStrike?12:event.volleyArrow==null?0:(event.volleyArrow-1)*11)-ctx.measureText(text).width/2), ty = Math.round(y-6-impact*19);
+    const text = event.style==='darkFuryProc' ? '鬥志 '+event.text : event.magicImpact ? '✦ '+event.text : event.crit ? event.text+'!' : event.text;
+    const tx = Math.round(x+(event.offhandStrike?12:event.volleyArrow==null?0:(event.volleyArrow-1)*11)-ctx.measureText(text).width/2), ty = Math.round(y-(event.style==='darkFuryProc'?20:6)-impact*19);
     ctx.strokeStyle = '#171019'; ctx.lineWidth = 2; ctx.strokeText(text,tx,ty);
     ctx.fillStyle = event.color; ctx.fillText(text,tx,ty);
     ctx.globalAlpha = 1;
@@ -7961,6 +7981,8 @@ function renderActiveSkills() {
     const stacks=equippedSkillStacks(id,save.gear);
     if(stacks)active.push({id,name:skill.name,stacks,detail:'被動'});
   }
+  const evadeStacks=darkEvadeDamageStacks(run);
+  if(evadeStacks)active.push({id:'darkEvade',name:'暗影閃避增傷',stacks:3,buffCount:evadeStacks,detail:Math.min(5,Math.ceil((run.darkEvadeDamageUntil-run.tick)*rules.tickMs/1000))+'秒'});
   for(const id of run.expeditionPotions??[]){
     const potion=expeditionPotions[id];
     active.push({id,name:potion.name,detail:'本趟',potionIcon:true});
@@ -7969,14 +7991,20 @@ function renderActiveSkills() {
   const state=JSON.stringify(active);
   if(strip.dataset.state===state)return;
   strip.dataset.state=state;
-  strip.replaceChildren(...active.map(({id,name,stacks,detail,potionIcon})=>{
+  strip.replaceChildren(...active.map(({id,name,stacks,detail,potionIcon,buffCount})=>{
     const status=element('span',null,'active-skill');
-    const label=name+' · '+detail;
+    const label=name+' · '+(buffCount?buffCount+'層 · ':'')+detail;
     status.title=label;
     status.setAttribute('aria-label',label);
     const icon=potionIcon?element('img'):equippedSkillIcon(id,name,stacks);
     if(potionIcon){icon.src=expeditionPotions[id].iconUrl;icon.alt='';}
-    status.append(icon??element('span',name),element('small',detail));
+    const art=icon??element('span',name);
+    if(buffCount){
+      const frame=element('span',null,'active-skill-icon-wrap');
+      frame.append(art,element('b',String(buffCount),'active-skill-stack'));
+      status.append(frame);
+    }else status.append(art);
+    status.append(element('small',detail));
     return status;
   }));
 }
