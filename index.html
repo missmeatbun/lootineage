@@ -323,6 +323,10 @@ body[data-phase="combat"] .adventurer-nav{order:4}
 @media(max-width:430px){.adventurer-nav{padding-inline:6px;gap:2px}.adventurer-nav .nav-label{font-size:10px}}
 
 .combat-potion{display:inline-grid;place-items:center;min-width:44px;min-height:44px;padding:4px}
+.battlefield:has(.battle-potions){position:relative}
+.battle-potions{display:none}
+body[data-phase="combat"] .battle-potions{position:absolute;right:8px;bottom:8px;z-index:5;display:grid;justify-items:center;gap:4px}
+#potion-uses{font-size:11px;line-height:1.3;padding:1px 4px;color:#fff;background:#211c22e6;white-space:nowrap}
 .combat-potion img{width:30px;height:30px;object-fit:contain;image-rendering:auto;pointer-events:none}
 
 .loot-reveal:not([hidden]){position:absolute;z-index:3;inset:8px 8px auto;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:5px;pointer-events:none}
@@ -495,7 +499,7 @@ body[data-phase="cleared"] .expedition>.battlefield,body[data-phase="result"] .e
 #floor-loot:not([hidden]),#run-report:not([hidden]){order:5;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
 #floor-loot:not([hidden]){align-content:start}
 body .expedition>.controls{order:6;flex:none;max-height:35dvh;overflow:auto;overscroll-behavior:contain;padding:6px 12px}
-body .expedition>.controls:has(p:empty):has(.actions:empty),.controls p:empty,.controls .actions:empty{display:none}
+body .expedition>.controls:has(p:empty):has(.actions:empty):not(:has([data-action="island-extract"])),.controls p:empty,.controls .actions:empty{display:none}
 .game-announcement{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 :root{background:#26343c;--dock-row:54px;--dock-width:min(730px,100%);--ink:#ecede1;--faint:#b8c8ca;--gold:#e0c88f;--line:#51636c}
 body{background:none}
@@ -1057,13 +1061,14 @@ body button:is([data-action="close-dialog"],.lineage-close):is(:hover,:active,:f
   body[data-phase="combat"] .controls .actions{
     flex-wrap:nowrap;align-items:center;gap:4px;overflow-x:auto;overscroll-behavior-x:contain;
   }
-  body[data-phase="combat"] .controls :is(.combat-skill,.combat-potion){
+  body[data-phase="combat"] .controls .combat-skill{
     flex:none;min-width:44px;min-height:44px;padding:3px 5px;
   }
+  body[data-phase="combat"] #controls:has(> [data-action="island-extract"]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+  body[data-phase="combat"] #controls > [data-action="island-extract"]{grid-column:2;min-height:44px;white-space:nowrap;padding-inline:8px}
   body[data-phase="combat"] .controls .combat-skill{display:grid;justify-items:center;gap:1px}
   body[data-phase="combat"] .combat-skill-label{display:none}
   body[data-phase="combat"] .combat-skill-cost{display:block;font-size:11px;line-height:1}
-  body[data-phase="combat"] #potion-uses{flex:none;font-size:11px;white-space:nowrap}
 }
 
 .expedition-potion-buy{grid-column:3 / -1;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px}
@@ -1460,6 +1465,7 @@ body #album-dialog[open]:has(#preview-forge:not([hidden]).batch-results){display
 <div class="battlefield"><canvas id="world" tabindex="-1" width="384" height="240" aria-label="遠征戰場"></canvas><div class="world-label" id="world-label"></div>
 <div id="quest-progress-toast" role="status" hidden></div>
 <div id="loot-reveal" class="loot-reveal" aria-live="polite" hidden></div>
+<div id="battle-potions" class="battle-potions" role="group" aria-label="戰鬥藥水"></div>
 <div id="active-skill-strip" class="active-skill-strip" aria-label="生效中的技能" hidden></div>
 </div>
 <div id="floor-hud" class="floor-hud" hidden>
@@ -7317,7 +7323,9 @@ function updateMeters() {
     potion.disabled = busy || !run.potionUses || run.hp === stats.maxHp;
     const mana = document.querySelector('[data-action="mana"]');
     mana.disabled=busy || !run.potionUses || run.mp>=usableMana(stats);
-    byId('potion-uses').textContent=`藥水共用 · ${run.potionUses}/${rules.potionUses} 次`;
+    const potionUses=byId('potion-uses');
+    potionUses.textContent=`${run.potionUses}/${rules.potionUses}`;
+    potionUses.title=`藥水共用 · ${potionUses.textContent} 次`;
     if(run.island){
       const wave=run.island.wave===11?'區域王戰':'第 '+run.island.wave+'／10 波';
       byId('world-label').textContent=wave;
@@ -9260,6 +9268,8 @@ function render() {
   if(floorLoot.hidden)floorLoot.replaceChildren();
   else renderLootLayout(floorLoot,true,previousTrayScroll);
   const actions = element('div',null,'actions');
+  const battlePotions=byId('battle-potions');
+  battlePotions.replaceChildren();
   let detail;
   if (phase === 'camp') {
     detail = '';
@@ -9295,7 +9305,8 @@ function render() {
       if(icon)control.append(icon);
       control.append(element('span',name,'combat-skill-label'),element('span','祭','sacrifice-combat-mark'),element('span',null,'combat-skill-cost'));
       return control;
-    }),...[
+    }));
+    battlePotions.append(...[
       ['potion','紅水','data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAA4RpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDkuMS1jMDAyIDc5LmYzNTRlZmM3MCwgMjAyMy8xMS8wOS0xMjowNTo1MyAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOk9yaWdpbmFsRG9jdW1lbnRJRD0ieG1wLmRpZDoxN2VjNjQ3Zi1hMTEzLTljNGEtYTAzMi0yYzQ2ZDU3YWExZmEiIHhtcE1NOkRvY3VtZW50SUQ9InhtcC5kaWQ6RjgyNTM3NjkyNDFFMTFGMDlFMkFFNjBCNjM4RDI0MjQiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6RjgyNTM3NjgyNDFFMTFGMDlFMkFFNjBCNjM4RDI0MjQiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIDI1LjUgKFdpbmRvd3MpIj4gPHhtcE1NOkRlcml2ZWRGcm9tIHN0UmVmOmluc3RhbmNlSUQ9InhtcC5paWQ6MTY5NGMwOWQtYmMxYS00NDRmLWE3YTItMDRmZjdiMTczYzM5IiBzdFJlZjpkb2N1bWVudElEPSJhZG9iZTpkb2NpZDpwaG90b3Nob3A6ZDIxMDBiNzUtYzVmOC03ZTRhLWI3NmMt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'],
       ['mana','藍水','data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAGXRFWHRTb2Z0d2FyZQBBZG9iZSBJbWFnZVJlYWR5ccllPAAAA4RpVFh0WE1MOmNvbS5hZG9iZS54bXAAAAAAADw/eHBhY2tldCBiZWdpbj0i77u/IiBpZD0iVzVNME1wQ2VoaUh6cmVTek5UY3prYzlkIj8+IDx4OnhtcG1ldGEgeG1sbnM6eD0iYWRvYmU6bnM6bWV0YS8iIHg6eG1wdGs9IkFkb2JlIFhNUCBDb3JlIDkuMS1jMDAyIDc5LmYzNTRlZmM3MCwgMjAyMy8xMS8wOS0xMjowNTo1MyAgICAgICAgIj4gPHJkZjpSREYgeG1sbnM6cmRmPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5LzAyLzIyLXJkZi1zeW50YXgtbnMjIj4gPHJkZjpEZXNjcmlwdGlvbiByZGY6YWJvdXQ9IiIgeG1sbnM6eG1wTU09Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC9tbS8iIHhtbG5zOnN0UmVmPSJodHRwOi8vbnMuYWRvYmUuY29tL3hhcC8xLjAvc1R5cGUvUmVzb3VyY2VSZWYjIiB4bWxuczp4bXA9Imh0dHA6Ly9ucy5hZG9iZS5jb20veGFwLzEuMC8iIHhtcE1NOk9yaWdpbmFsRG9jdW1lbnRJRD0ieG1wLmRpZDpkM2EwMDU4YS05ZjdiLTFiNGQtYTAyNS05OTc1OWU3OGZjN2QiIHhtcE1NOkRvY3VtZW50SUQ9InhtcC5kaWQ6RjFCNjU2NDIyNDFFMTFGMEJFOTY5OEYyREJFMDMzRjIiIHhtcE1NOkluc3RhbmNlSUQ9InhtcC5paWQ6RjFCNjU2NDEyNDFFMTFGMEJFOTY5OEYyREJFMDMzRjIiIHhtcDpDcmVhdG9yVG9vbD0iQWRvYmUgUGhvdG9zaG9wIDI1LjUgKFdpbmRvd3MpIj4gPHhtcE1NOkRlcml2ZWRGcm9tIHN0UmVmOmluc3RhbmNlSUQ9InhtcC5paWQ6MTEwZTUyMWMtOWE3OC04ODRhLTkyYzgtZjRmYzI5YzUyYTA5IiBzdFJlZjpkb2N1bWVudElEPSJhZG9iZTpkb2NpZDpwaG90b3Nob3A6ZDA4ZDE1N2QtNDBlMi02OTRkLTk4Njkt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'],
     ].map(([action,label,src])=>{
@@ -9311,8 +9322,8 @@ function render() {
     }));
     const potionUses=element('span');
     potionUses.id='potion-uses';
-    actions.append(potionUses);
-    if(run.island)actions.append(button('帶戰利品撤離','island-extract'));
+    battlePotions.append(potionUses);
+
   } else if (phase === 'rescue') {
     const fare = rescueCost();
     detail = `陣亡。花 ${fare} 金幣回收全部背包裝備，或按一般結算隨機保留一半。兩種都會保留本趟角色與法術經驗。`;
@@ -9337,7 +9348,9 @@ function render() {
     detail = result.detail;
     actions.append(button('回到村莊','camp',true));
   }
-  byId('controls').replaceChildren(element('p',detail),actions);
+  const controls=byId('controls');
+  controls.replaceChildren(element('p',detail),actions);
+  if(phase==='combat'&&run.island)controls.append(button('帶戰利品撤離','island-extract'));
   updateMeters();
   sizeWorldCanvas(combat);
 }
