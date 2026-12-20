@@ -1054,6 +1054,19 @@ body button:is([data-action="close-dialog"],.lineage-close):is(:hover,:active,:f
   }
 }
 .combat-skill-cost{display:none}
+body[data-phase="combat"] .controls .combat-skill{position:relative;isolation:isolate;overflow:hidden}
+body[data-phase="combat"] .combat-skill.cooling:disabled{opacity:1}
+.combat-skill.cooling::after{
+  content:"";position:absolute;inset:0 0 auto;height:var(--cooldown-cover,100%);
+  background:#120d18c7;pointer-events:none;transition:height .42s linear;
+}
+.combat-skill.cooling :is(.combat-skill-cost,.combat-skill-label){position:relative;z-index:1;color:#fff;text-shadow:0 1px 3px #000}
+.combat-skill.cooldown-ready{animation:combat-skill-ready .55s ease-out}
+@keyframes combat-skill-ready{from{box-shadow:inset 0 0 12px 3px #ffda84}to{box-shadow:inset 0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){
+  .combat-skill.cooling::after{transition:none}
+  .combat-skill.cooldown-ready{animation:none}
+}
 @media (max-width:760px) and (orientation:portrait) {
   body[data-phase="combat"]{--dock-height:0px}
   body[data-phase="combat"] .adventurer-nav{display:none}
@@ -7312,11 +7325,23 @@ function updateMeters() {
       const spellName=sacrifice?'獻祭 · '+spell.name:spell.name;
       const mana=sacrifice?knightHealingMana(save.classId,id,discountedMana(spell,items[save.gear.weapon])):spellManaCost(run,save.gear,id);
       skill.disabled = busy || remaining>0 || run.mp<mana || (id==='tripleShot'&&!stats.projectile) || (id==='soulExchange'&&!soulExchangeReady(run,stats));
+      const wasCooling=skill.classList.contains('cooling');
+      skill.classList.toggle('cooling',remaining>0);
+      if(remaining>0){
+        const duration=Math.max(remaining,Number(skill.dataset.cooldownDuration)||0);
+        skill.dataset.cooldownDuration=duration;
+        skill.style.setProperty('--cooldown-cover',100*remaining/duration+'%');
+        skill.classList.remove('cooldown-ready');
+      }else{
+        delete skill.dataset.cooldownDuration;
+        if(wasCooling&&!skill.disabled)skill.classList.add('cooldown-ready');
+      }
       const label = skill.querySelector('.combat-skill-label');
-      label.textContent = remaining
-        ? `${spellName} · ${(remaining*rules.tickMs/1000).toFixed(1)} 秒`
+      const cooldown = remaining>0 ? (remaining*rules.tickMs/1000).toFixed(1) : null;
+      label.textContent = cooldown!==null
+        ? `${spellName} · ${cooldown} 秒`
         : (id==='soulExchange'?spellName+' · 最大生命 −8%':`${spellName} · ${mana} 法力`);
-      skill.querySelector('.combat-skill-cost').textContent = id==='soulExchange'?'8% HP':`${mana} MP`;
+      skill.querySelector('.combat-skill-cost').textContent = cooldown!==null ? `${cooldown}s` : (id==='soulExchange'?'8% HP':`${mana} MP`);
       skill.setAttribute('aria-label',label.textContent);
       skill.title=label.textContent;
     }
