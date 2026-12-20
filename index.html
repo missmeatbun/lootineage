@@ -1425,6 +1425,9 @@ body #album-dialog[open]:has(#preview-forge:not([hidden]).batch-results){display
 #artisan-dialog>.dialog-heading,#artisan-workshop-tabs{flex:none}
 #artisan-workshop-tabs{padding:6px 10px}
 #artisan-services{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#artisan-services :is(.ancient-unseal-panel,.ancient-unseal-result){grid-template-columns:minmax(0,1fr);gap:6px}
+#artisan-services :is(.ancient-unseal-panel,.ancient-unseal-result)>button{grid-row:auto;grid-column:1}
+#ancient-seal-select{width:100%;min-width:0;min-height:36px}
 .skill-workshop-tabs,.skill-stone-comparison{display:grid;gap:6px}
 .skill-workshop-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
 .skill-workshop-tabs button{min-width:0;padding-inline:3px;font-size:clamp(11px,3.1vw,14px);white-space:nowrap}
@@ -7849,7 +7852,7 @@ function unsealAncient(expectedId,index,rng=Math.random){
 }
 let lastAncientUnseal=null;
 function renderAncientUnseal(content){
- const panel=element('section',null,'camp-option skill-transfer-card skill-workshop');
+ const panel=element('section',null,'camp-option skill-transfer-card skill-workshop ancient-unseal-panel');
  const material=element('div',null,'warehouse-skill');
  material.append(gearIcon(items[ancientScrollId],'item-icon'),element('small','古代的卷軸 ×'+save.bag.filter(id=>id===ancientScrollId).length));
  panel.append(element('strong','解封古老裝備'),material);
@@ -7888,6 +7891,7 @@ function renderAncientUnseal(content){
  if(lastAncientUnseal&&save.bag.includes(lastAncientUnseal)){
    const id=lastAncientUnseal;
    const result=element('section',null,'camp-option skill-transfer-card');
+   result.classList.add('ancient-unseal-result');
    result.append(element('strong','解封結果'),itemRow(id),equipmentComparison(id));
    const control=button('裝備','equip:'+save.bag.indexOf(id));
    control.disabled=!canEquipItem(items[id],save.classId);
@@ -7900,6 +7904,7 @@ function renderAncientUnseal(content){
 
 
 function renderArtisan(){
+  if(workshopTab!=='unseal'||!byId('artisan-dialog').open)lastAncientUnseal=null;
   const content=document.createDocumentFragment();
   renderWorkshopTabs();
   if(workshopTab==='enhance')renderArtisanEnhancement(content);
@@ -7920,6 +7925,7 @@ function addArtisan() {
   document.querySelector('.adventurer-nav').append(nav);
   const dialog=element('dialog',null,'game-dialog character-dialog');
   dialog.id='artisan-dialog';
+  dialog.addEventListener('close',()=>{lastAncientUnseal=null;});
   dialog.setAttribute('aria-labelledby','artisan-title');
   const title=element('h2','工匠');
   title.id='artisan-title';
@@ -10013,6 +10019,7 @@ document.addEventListener('click', event => {
         const slot=action==='equip-offhand'?'offhand':action==='equip-ring2'?'ring2':item.slot;
         if(save.gear[slot])save.bag.push(save.gear[slot]);
         save.gear[slot]=id;
+        if(id===lastAncientUnseal)lastAncientUnseal=null;
         if (!validOffhand(save.gear,save.classId)) {
           save.bag.push(save.gear.offhand);
           delete save.gear.offhand;
