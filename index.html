@@ -1917,6 +1917,7 @@ const holyBarrierRates=[0,.03,.05,.08];
 const meditationRates=[0,.10,.20,.35];
 function spellClassAllowed(ability,classId) {
   if(ability?.darkOnly)return classId==='darkelf';
+  if(ability?.mageElfOnly)return classId==='mage'||classId==='elf';
   return (!ability?.mageOnly||classId==='mage')&&(!ability?.elfOnly||classId==='elf');
 }
 const soulExchangeRates=[0,.08,.12,.18];
@@ -1943,7 +1944,7 @@ const abilities = {
   daylight:{name:'日光術',type:'commonBuff',mana:4,delay:24,duration:12,heal:2,healEvery:2,detail:'每 2 回合自然回復 2 點生命，持續 12 回合。'},
   protection:{name:'保護罩',type:'commonBuff',mana:8,delay:16,duration:12,armor:2,detail:'護甲 +2，持續 12 回合。'},
   lightArrow:{name:'光箭',type:'commonAttack',mana:6,delay:5,range:5,damage:13,detail:'以光箭擊中 5 格內且視線可及的敵人。'},
-  fireball:{name:'燃燒的火球',effectColor:'#ee9452',type:'commonAttack',mageOnly:true,mana:9,delay:7,range:5,radius:2,minimumTargets:2,damage:14,scale:.9,detail:'對目標周圍 2 格內的敵人造成火焰傷害。'},
+  fireball:{name:'燃燒的火球',effectColor:'#ee9452',type:'commonAttack',mageElfOnly:true,mana:9,delay:7,range:5,radius:2,minimumTargets:2,damage:14,scale:.9,detail:'對目標周圍 2 格內的敵人造成火焰傷害。'},
   vampiricTouch:{name:'吸血鬼之吻',effectColor:'#ed758e',type:'commonAttack',mageOnly:true,mana:8,delay:8,range:4,damage:16,detail:'依命中實際傷害吸血。疊層吸血比例為 32%、43%、52%，單次回復最多 12% 最大生命。'},
   summoning:{name:'召喚術',type:'magePassive',mageOnly:true,detail:'每層召喚兩到四隻，並降低可用法力上限。隨疊層改為白肥、黑肥、魔狼。'},
   holyBarrier:{name:'聖結界',type:'magePassive',mageOnly:true,detail:'持續降低受到的物理和魔法傷害。'},
@@ -2260,7 +2261,7 @@ function skillCommissionReward(spell,baseId='hood',classId=Object.hasOwn(knightP
 function spellEligible(id,item,spell) {
   if (!Object.hasOwn(knightSpellTiers,spell)) return false;
   if(abilities[spell]?.darkOnly)return canEquipItem(item,'darkelf')&&darkSlots.includes(item.slot);
-  if (abilities[spell]?.mageOnly||abilities[spell]?.elfOnly) return ['weapon','helmet','armor','boots','ring','amulet','cloak','shirt','gloves','belt'].includes(item.slot);
+  if (abilities[spell]?.mageOnly||abilities[spell]?.mageElfOnly||abilities[spell]?.elfOnly) return ['weapon','helmet','armor','boots','ring','amulet','cloak','shirt','gloves','belt'].includes(item.slot);
   if (spell==='impactStun') return ['weapon','ring','amulet','gloves','belt','boots'].includes(item.slot);
   if (spell==='reinforcedArmor') return ['helmet','armor','boots','offhand','gloves','belt','cloak','shirt'].includes(item.slot);
   if (spell==='thornArmor') return ['helmet','armor','boots','gloves','belt','cloak','shirt'].includes(item.slot);
@@ -2274,9 +2275,8 @@ function passiveClassAllowed(id,classId){
 }
 function classCanUseGearSkill(item,id,classId) {
   if(!canEquipItem(item,classId))return false;
-  if(abilities[id]?.darkOnly)return classId==='darkelf';
   if(Object.hasOwn(knightPassives,id))return passiveClassAllowed(id,classId);
-  return (!abilities[id]?.mageOnly||classId==='mage')&&(!abilities[id]?.elfOnly||classId==='elf');
+  return spellClassAllowed(abilities[id],classId);
 }
 
 const rangedElfSkills={elfWind:'wind',elfEarth:'earth',elfWater:'water'};
@@ -10310,7 +10310,7 @@ function openSacrifice(){
     .filter(id=>sacrificeAbility(id));
   for(const id of choices){
     const ability=abilities[id];
-    const role=ability.mageOnly?'（法師）':ability.elfOnly?'（妖精）':'';
+    const role=ability.mageElfOnly?'（法師／妖精）':ability.mageOnly?'（法師）':ability.elfOnly?'（妖精）':'';
     const option=element('option',ability.name+role);
     option.value=id;
     picker.append(option);
