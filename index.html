@@ -3335,7 +3335,7 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet) {
   const earthPotency=earth ? potency('elfEarth') : 1;
   const waterPotency=water ? equippedSkillPotency('elfWater',gear,mastery) : 1;
   const passive=id=>classId==='knight'?skillStrength[equippedSkillStacks(id,gear)]*potency(id):0;
-  bonus.armor+=Math.ceil(knightPassives.reinforcedArmor.armor*passive('reinforcedArmor'));
+  bonus.armor+=Math.round(knightPassives.reinforcedArmor.armor*passive('reinforcedArmor'));
   bonus.magicArmor+=earth*earthPotency;
   bonus.armor*=role.armor;
   bonus.attack*=isElf&&projectile?1.16:role.melee;
@@ -8104,7 +8104,7 @@ function visibleSkillDetail(id,ability,stacks,stats){
     case 'bodyStrength':
       return '力量 +'+bodyStrengthPoints[stacks]+'。'+(stacks===3?'騎士可雙持雙手近戰武器。雙持雙手劍時兩手普攻速度加倍，副手獨立揮擊，使用完整傷害。橫掃與反擊只由主手觸發。':'騎士疊到三層可雙持雙手近戰武器。');
     case 'reinforcedArmor':
-      return '增加 '+Math.ceil(ability.armor*strength)+' 點基礎護甲，目前面板護甲 '+number(stats.armor)+'。';
+      return '增加 '+Math.round(ability.armor*strength)+' 點基礎護甲，目前面板護甲 '+number(stats.armor)+'。';
     case 'shieldDefense':
       return '持盾時，受到的魔法傷害再減少 '+percent(stats.magicReduction)+'。';
     case 'swordCounter':
