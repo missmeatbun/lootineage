@@ -6279,6 +6279,19 @@ function migrateEnhancementCharacters(characters){
   return Object.fromEntries(Object.entries(characters??{}).map(([id,state])=>
     [id,{...state,...(state?.gear?{gear:migrateEnhancementGear(state.gear,id)}:{})}]));
 }
+function sharedMapProgress(record) {
+  const characterRecords=[record];
+  for(const roster of [record.characters,record.characterRestarts]){
+    for(const [id,character] of Object.entries(roster??{})){
+      if(Object.hasOwn(characterClasses,id)&&character&&typeof character==='object')characterRecords.push(character);
+    }
+  }
+  const greatest=field=>Math.min(routeStages.length,Math.max(...characterRecords.map(character=>whole(character[field]))));
+  return {
+    stageCleared:nextPlayableStage(greatest('stageCleared')),
+    hardStageCleared:nextHardStage(greatest('hardStageCleared')),
+  };
+}
 function load(record, fallback = structuredClone(initial)) {
   try {
     record ??= JSON.parse(localStorage.getItem(key));
@@ -6318,8 +6331,7 @@ function load(record, fallback = structuredClone(initial)) {
         gear,
         spellPity:whole(record.spellPity),
         spellPityHits:whole(record.spellPityHits),
-        stageCleared:nextPlayableStage(Math.min(routeStages.length,whole(record.stageCleared))),
-        hardStageCleared:nextHardStage(Math.min(routeStages.length,whole(record.hardStageCleared))),
+        ...sharedMapProgress(record),
         level: Math.min(maxCharacterLevel,Math.max(1,whole(record.level))),
         xp: record.level>=maxCharacterLevel ? 0 : whole(record.xp),
         talents:Object.fromEntries(talentRowsFor(classId).filter(([level,...options])=>level<=record.level&&options.some(([id])=>id===record.talents?.[level])).map(([level])=>[level,record.talents[level]])),
@@ -6443,6 +6455,7 @@ function restartCharacter(restore) {
   const next={
     ...save,
     ...Object.fromEntries(characterFields.map(field=>[field,structuredClone(target[field])])),
+    ...sharedMapProgress(save),
     contractBoard:restoreBoard(target),
     ...(classId==='darkelf'?{talents:Object.fromEntries(darkTalentRows.flatMap((options,index)=>{
       const level=(index+1)*5;
@@ -6478,7 +6491,7 @@ function selectClass(id) {
   save.characters[save.classId]=structuredClone(Object.fromEntries(characterFields.map(key=>[key,save[key]])));
   const starter=characterClasses[id].starter;
   const stored=save.characters[id];
-  const next=load({...structuredClone(initial),gear:{weapon:starter,armor:characterClasses[id].starterArmor??'mail'},...stored,contractBoard:stored.contractBoard,classId:id});
+  const next=load({...structuredClone(initial),gear:{weapon:starter,armor:characterClasses[id].starterArmor??'mail'},...stored,...sharedMapProgress(save),contractBoard:stored.contractBoard,classId:id});
   for(const key of characterFields)save[key]=next[key];
   save.bag.push(...next.bag);
   save.classId=id;
