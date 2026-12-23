@@ -2516,8 +2516,8 @@ function hardVariantsFor(item,band=0){
   if(item.slot==='weapon'&&!item.staff)options.push('arms');
   if(item.staff)options.push(item.damageManaDiscount?'mana':'power');
   if(['armor','shirt','boots','belt'].includes(item.slot))options.push(...(item.armor>=2?['heavy','ward','life']:['life']));
-  if(item.slot==='cloak'||item.slot==='helmet'&&item.magicArmor>0)options.push('ward');
-  if(item.shield||item.slot==='gloves')options.push('heavy','ward','life');
+  if(item.slot==='cloak')options.push('ward');
+  if(item.shield||item.slot==='gloves'||item.slot==='helmet')options.push('heavy','ward','life');
   if(summonPowerSlots.includes(item.slot))options.push('beast');
   if(item.slot==='weapon'&&item.range>1&&!item.reach&&!item.staff)options.push('hawk','assault');
   if(['earring','amulet','ring'].includes(item.slot))options.push('greed');
