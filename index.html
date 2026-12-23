@@ -1866,7 +1866,9 @@ for(const [tier,name,magicArmor] of [[3,'精靈護法盾',3],[4,'精靈抗魔盾
 const royalBaseFamilies=new Set(['dagger','sword','sabre','mail','shield','hood','boots','cloak','gloves','shirt','belt','ring','charm','earring']);
 const royalCatalogNames=new Set(['木盾','皮甲','精靈鏈甲','抗魔法鏈甲','銀長劍','銀劍','長劍','武士刀','抗魔法頭盔','抗魔法斗篷','力量手套','鋼鐵手套','鋼鐵長靴']);
 for(const [id,item] of Object.entries(items)){
-  if((!id.startsWith('catalog-')&&royalBaseFamilies.has(item.family))||royalCatalogNames.has(item.name)){
+  if(['earring','ring'].includes(item.slot)){
+    item.classes=Object.keys(characterClasses);
+  }else if((!id.startsWith('catalog-')&&royalBaseFamilies.has(item.family))||royalCatalogNames.has(item.name)){
     item.classes=[...new Set([...(item.classes??[]),'royal'])];
   }
 }
