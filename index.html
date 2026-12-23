@@ -1866,7 +1866,7 @@ for(const [tier,name,magicArmor] of [[3,'精靈護法盾',3],[4,'精靈抗魔盾
 const royalBaseFamilies=new Set(['dagger','sword','sabre','mail','shield','hood','boots','cloak','gloves','shirt','belt','ring','charm','earring']);
 const royalCatalogNames=new Set(['木盾','皮甲','精靈鏈甲','抗魔法鏈甲','銀長劍','銀劍','長劍','武士刀','抗魔法頭盔','抗魔法斗篷','力量手套','鋼鐵手套','鋼鐵長靴']);
 for(const [id,item] of Object.entries(items)){
-  if(['earring','ring'].includes(item.slot)){
+  if(['earring','ring','amulet'].includes(item.slot)){
     item.classes=Object.keys(characterClasses);
   }else if((!id.startsWith('catalog-')&&royalBaseFamilies.has(item.family))||royalCatalogNames.has(item.name)){
     item.classes=[...new Set([...(item.classes??[]),'royal'])];
@@ -2482,8 +2482,11 @@ function equipmentAffixPool(baseId){
   return Object.hasOwn(slotAffixes,slot)
     ? [...coreAffixes,...slotAffixes[slot],...(summonPowerSlots.includes(slot)?['cha','summonPower']:[])].filter(key=>eligible(baseId,key)) : [];
 }
-function omitKnightOnlySummonRoll(pool,classes,key){
-  return classes?.length===1&&classes[0]==='knight'?pool.filter(entry=>entry!==key):pool;
+function filterSummonRolls(pool,classes){
+  if(classes?.length!==1)return pool;
+  if(classes[0]==='knight')return pool.filter(key=>!['summonPower','beast'].includes(key));
+  if(classes[0]==='darkelf')return pool.filter(key=>!['cha','summonPower','summonCount','beast'].includes(key));
+  return pool;
 }
 function affixEntryKey(entry){return entry.split('.',1)[0];}
 function affixCountFor(entries,key){return entries.filter(entry=>affixEntryKey(entry)===key).length;}
@@ -2558,7 +2561,7 @@ function applyEquipmentAffix(item,entry,depth,greater=false){
 function rollSlotEquipment(baseId,quality,depth,rng,hardMode=false,hardBand=0,focus=[]){
   const count=affixCounts[quality];
   if(!count)return baseId;
-  const pool=omitKnightOnlySummonRoll(equipmentAffixPool(baseId),items[baseId]?.classes,'summonPower'),entries=[];
+  const pool=filterSummonRolls(equipmentAffixPool(baseId),items[baseId]?.classes),entries=[];
   while(entries.length<count){
     const preferred=pool.filter(key=>focus.includes(key)&&affixCountFor(entries,key)<2);
     const entry=sampleEquipmentAffix(preferred.length&&rng()<.24?preferred:pool,entries,rng);
@@ -2567,11 +2570,11 @@ function rollSlotEquipment(baseId,quality,depth,rng,hardMode=false,hardBand=0,fo
   }
   const slot=items[baseId].slot;
   const numberChance=slot==='earring'?.12:hardMode&&slot==='ring'?.10:0;
-  if(numberChance&&rng()<numberChance)entries[entries.length-1]='summonCount.1';
+  if(numberChance&&filterSummonRolls(['summonCount'],items[baseId].classes).length&&rng()<numberChance)entries[entries.length-1]='summonCount.1';
   entries.sort();
   const id=[baseId,quality,'a3-'+depth,entries.join(',')];
   if(hardMode){
-    const choices=omitKnightOnlySummonRoll(hardVariantsFor(items[baseId],hardBand),items[baseId].classes,'beast');
+    const choices=filterSummonRolls(hardVariantsFor(items[baseId],hardBand),items[baseId].classes);
     const key=choices.length?choices[Math.floor(rng()*choices.length)]:'none';
     const variant=hardBaseVariants[key];
     const minimum=key==='arms'?2:key==='ward'?5:variant?.min;
@@ -2752,7 +2755,7 @@ function enhanceEquipment(id,scrollId,rng=Math.random) {
   const originalKeys=originalEnhancementKeys(source);
   const additions=extra?extra.split(','):[];
   const legacyCount=oldV3?Number(oldV3[3]):additions.length;
-  const pool=omitKnightOnlySummonRoll(equipmentAffixPool(source.split(/[:~]/,1)[0]),original.classes,'summonPower');
+  const pool=filterSummonRolls(equipmentAffixPool(source.split(/[:~]/,1)[0]),original.classes);
   const previousCount=additions.length;
   while(target>rank&&additions.length+originalKeys.length<target){
     const entry=sampleEquipmentAffix(pool,[...originalKeys,...additions],rng);
@@ -4624,6 +4627,7 @@ function step(run, gear, events) {
   let ownerDistances;
   for(const ally of run.summons??[]){
     const ranged=ally.spirit&&ally.range>1;
+    const archer=ally.royalRole==='elf';
     const audit=ranged?(run.spiritWalkAudit??={alive:0,dead:0,shots:0,cooldownInRange:0,walkedCloser:0,readyNoRange:0,readyBlocked:0,readyLeash:0,firstDeath:null}):null;
     if(ally.hp<=0){
       if(audit){audit.dead++;audit.firstDeath??=run.tick;}
@@ -4694,12 +4698,12 @@ function step(run, gear, events) {
         if(impact)(ally.royalHit??=new WeakSet()).add(foe);
         if(first)ally.royalFirstAt=run.tick+Math.ceil(3000/rules.tickMs);
         const attack=ally.attack*(impact?1.09:1)*(first?1.20:1);
-        message=damageFoe(run,foe,Math.max(1,(attack-Math.floor(foe.armor*.35))*(ally.spirit&&foe!==adjacent?.60:1)),events,'sword',false,undefined,ally)||message;
+        message=damageFoe(run,foe,Math.max(1,(attack-Math.floor(foe.armor*.35))*(ally.spirit&&foe!==adjacent?.60:1)),events,archer?'arrow':'sword',false,undefined,ally)||message;
       }
     }else{
       const countAdvance=audit&&!ready&&adjacent&&!outOfLeash;
       const before=countAdvance?closest():null;
-      if(ranged&&run.rangedSpiritFix)moveRangedSpirit(run,ally,ownerDistances,Boolean(adjacent),outOfLeash);
+      if(archer||ranged&&run.rangedSpiritFix)moveRangedSpirit(run,ally,ownerDistances,Boolean(adjacent),outOfLeash);
       else moveSummon(run,ally,ownerDistances);
       if(countAdvance&&closest()<before)audit.walkedCloser++;
     }
@@ -8345,7 +8349,7 @@ function unsealAncient(expectedId,index,rng=Math.random){
  if(!key||scrollIndex<0)return null;
  const choices=Object.entries(ancientBases[key].pool).flatMap(([role,skills])=>skills.map(skill=>'ancient:'+key+':'+role+':'+skill));
  const selection=choices[Math.floor(rng()*choices.length)];
- const pool=omitKnightOnlySummonRoll(equipmentAffixPool(ancientBases[key].family),Object.keys(ancientBases[key].pool),'summonPower');
+ const pool=filterSummonRolls(equipmentAffixPool(ancientBases[key].family),Object.keys(ancientBases[key].pool));
  const entries=[];
  for(let index=0;index<affixCounts.relic;index++){
   const entry=sampleEquipmentAffix(pool,entries,rng);
