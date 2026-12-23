@@ -1844,7 +1844,7 @@ for(const id of ['catalog-a20222','catalog-a20236']){
 for(const [tier,name,magicArmor] of [[3,'精靈護法盾',3],[4,'精靈抗魔盾',5]]){
   const id='catalog-magic-shield-t'+tier;
   items[id]={...items[equipmentBaseId('shield',tier)],name,magicArmor,
-    iconUrl:items['catalog-a20236'].iconUrl,classes:['mage','darkelf']};
+    iconUrl:items['catalog-a20236'].iconUrl,classes:['elf','mage','darkelf']};
   additionalEquipmentDrops.get('shield:'+tier).push(id);
 }
 const royalBaseFamilies=new Set(['dagger','sword','sabre','mail','shield','hood','boots','cloak','gloves','shirt','belt','ring','charm','earring']);
