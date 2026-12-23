@@ -1168,6 +1168,15 @@ body[data-phase="combat"] .combat-skill.cooling:disabled{opacity:1}
 .equipment-lock-badge{display:block;color:#f1d089;margin-top:3px}
 .loot-pack-controls{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .loot-pack-controls select{max-width:100%;min-height:28px;padding:2px 4px;font-size:12px;color:#f2e7ce;background:#252a32;border:1px solid #8e7b5b}
+
+.warehouse-search{display:block;width:100%;min-width:0;margin:5px 0;padding:8px;font-size:16px;color:#f2e7d1;background:#252930;border:1px solid #8c785d}
+.warehouse-to-forge,.workshop-pick,.workshop-back{min-height:32px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.skill-equipment-picker{width:min(92vw,460px);max-height:82dvh;padding:8px;background:#292e37;color:#f2e7d1;border:1px solid #ac9672}
+.skill-equipment-picker::backdrop{background:#0009}
+.skill-picker-results{max-height:55dvh;overflow:auto;overscroll-behavior:contain;display:grid;gap:4px}
+.skill-picker-results button{min-width:0;display:flex;align-items:center;gap:8px;text-align:left;white-space:normal;padding:5px}
+.skill-picker-results .item-icon{flex:none;width:32px;height:32px}
+.skill-picker-results small{display:block}
 </style>
 <style>
 .preview-tabs{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid #746b53}.preview-tabs button{flex:1;color:#eeead9;padding:7px 12px;border:1px solid #77705e;background:#29353c}.preview-tabs button[aria-pressed=true]{background:#a78c5b;color:#181911;border-color:#e1c88d;font-weight:700}
@@ -7905,7 +7914,67 @@ function inlaySkillStone(entry,key){
   render();
   return true;
 }
+
 let workshopTab='extract',selectedWorkshopStone='',selectedWorkshopEquipment=null;
+let warehouseQuery='',warehouseReturn=null;
+function equipmentSearch(label){
+  const input=element('input',null,'warehouse-search');
+  input.type='search';
+  input.placeholder=label;
+  input.setAttribute('aria-label',label);
+  return input;
+}
+function equipmentMatches(item,query){
+  const skill=itemSkill(item);
+  const text=[item.name,stoneSkill(skill)?.name,...(item.affixLines??[]),item.hardBase?.label].filter(Boolean).join(' ').normalize('NFKC').toLowerCase();
+  return query.normalize('NFKC').toLowerCase().trim().split(/\s+/).every(word=>text.includes(word));
+}
+function sendWarehouseToWorkshop(id,index,mode,trigger){
+  if(phase!=='camp'||save.bag[index]!==id)return;
+  const drawer=trigger.closest('dialog');
+  warehouseReturn={id:drawer.id,top:drawer.scrollTop};
+  workshopTab=mode;
+  selectedWorkshopEquipment={id,position:index,classId:save.classId};
+  if(mode==='inlay')selectedWorkshopStone='';
+  renderArtisan();
+  openDrawer('artisan-dialog',trigger);
+}
+function openSkillEquipmentPicker(entries,select,pick){
+  const dialog=element('dialog',null,'skill-equipment-picker');
+  const search=equipmentSearch('搜尋裝備、技能或詞條');
+  const list=element('div',null,'skill-picker-results');
+  const close=button('取消','');
+  close.onclick=()=>dialog.close();
+  const choices=[...select.options].filter(option=>option.value!=='');
+  const refresh=()=>{
+    const matched=choices.filter(option=>equipmentMatches(items[entries[Number(option.value)].id],search.value));
+    list.replaceChildren(...matched.map(option=>{
+      const entry=entries[Number(option.value)],item=items[entry.id],skill=stoneSkill(itemSkill(item));
+      const control=button('','');
+      const copy=element('span');
+      copy.append(element('strong',item.name,'quality-'+item.quality),element('small',entry.label+(skill?' · '+skill.name:'')+(equipmentLocked(entry.id)?' · 已鎖定':'')));
+      if(item.affixLines?.length)copy.append(element('small',item.affixLines.join(' · ')));
+      control.append(gearIcon(item),copy);
+      control.onclick=()=>{
+        select.value=option.value;
+        select.onchange();
+        dialog.close();
+      };
+      return control;
+    }));
+    if(!matched.length)list.append(element('p','沒有符合的裝備。','empty'));
+    list.scrollTop=0;
+  };
+  search.oninput=refresh;
+  dialog.setAttribute('aria-label','選擇工匠裝備');
+  dialog.append(search,list,close);
+  dialog.addEventListener('close',()=>{dialog.remove();pick.focus({preventScroll:true});},{once:true});
+  document.body.append(dialog);
+  refresh();
+  dialog.showModal();
+  close.focus();
+}
+
 function renderWorkshopTabs(){
   const tabs=byId('artisan-workshop-tabs');
   tabs.replaceChildren();
@@ -7926,6 +7995,14 @@ function renderSkillWorkshop(board){
   const row=element('section',null,'camp-option skill-transfer-card skill-workshop');
   const entries=equipmentTransferEntries();
   const select=element('select');
+  const pick=button('選擇裝備','');
+  pick.classList.add('workshop-pick');
+  pick.onclick=()=>openSkillEquipmentPicker(entries,select,pick);
+  const refreshPick=()=>{
+    const selected=select.selectedOptions[0];
+    pick.textContent=select.value!==''&&selected?selected.textContent:select.options[0]?.textContent??'選擇裝備';
+    pick.disabled=select.options.length<=1;
+  };
   const preview=element('div',null,'skill-stone-comparison');
   const action=button('','',true);
   action.disabled=true;
@@ -7946,6 +8023,7 @@ function renderSkillWorkshop(board){
       if(skill&&!item.ancient&&!equipmentLocked(entry.id))select.append(workshopOption(entry.label+' · '+item.name+' · '+stoneSkill(skill).name,String(index)));
     });
     const renderChoice=()=>{
+      refreshPick();
       const entry=select.value===''?null:entries[Number(select.value)];
       const item=entry?items[entry.id]:null;
       preview.replaceChildren();
@@ -7955,7 +8033,7 @@ function renderSkillWorkshop(board){
     };
     select.onchange=()=>{rememberSelection();renderChoice();};
     action.onclick=()=>{if(select.value!=='')extractSkillStone(entries[Number(select.value)]);};
-    row.append(element('small','持有 '+save.transferStones+' 顆技能轉移石'),select,preview,action);
+    row.append(element('small','持有 '+save.transferStones+' 顆技能轉移石'),pick,preview,action);
     restoreSelection();
     renderChoice();
   }else{
@@ -7971,10 +8049,11 @@ function renderSkillWorkshop(board){
     const target=element('div',null,'skill-inlay-target');
     const currentPreview=element('div');
     const resultPreview=element('div');
-    target.append(element('small','接收裝備'),select,currentPreview);
+    target.append(element('small','接收裝備'),pick,currentPreview);
     preview.append(target,resultPreview);
     let key='';
     const renderChoice=()=>{
+      refreshPick();
       const entry=select.value===''?null:entries[Number(select.value)];
       const item=entry?items[entry.id]:null;
       const stone=key?readSkillStone(key):null;
@@ -8009,14 +8088,19 @@ function renderSkillWorkshop(board){
       stoneSelect.append(workshopOption(rarities[quality].name+' · '+stoneSkill(skill).name+' ×'+save.skillStones[stockKey],stockKey));
     }
     stoneSelect.onchange=()=>{
-      selectedWorkshopEquipment=null;
       chooseStone(stoneSelect.value);
+      restoreSelection();
+      renderChoice();
     };
     select.disabled=true;
     select.append(workshopOption('先選擇技能石'));
     select.onchange=()=>{rememberSelection();renderChoice();};
     action.onclick=()=>{if(select.value!=='')inlaySkillStone(entries[Number(select.value)],key);};
     row.append(funds,stoneSelect,stockPreview,preview,action);
+    if(!selectedWorkshopStone&&selectedWorkshopEquipment?.classId===save.classId){
+      const item=items[selectedWorkshopEquipment.id];
+      selectedWorkshopStone=keys.find(candidate=>{const stone=readSkillStone(candidate);return canInlaySkill(item,stone.skill)&&(itemSkill(item)!==stone.skill||skillQuality(item)!==stone.quality);})??'';
+    }
     if(keys.includes(selectedWorkshopStone)){
       chooseStone(selectedWorkshopStone);
       restoreSelection();
@@ -8283,6 +8367,17 @@ function renderArtisan(){
   else{
     renderSkillWorkshop(content);
     if(workshopTab==='extract')renderLightArrowTransfer(content);
+  }
+  if(warehouseReturn){
+    const back=button('返回倉庫','');
+    back.classList.add('workshop-back');
+    back.onclick=()=>{
+      const {id,top}=warehouseReturn;
+      warehouseReturn=null;
+      openDrawer(id,back);
+      byId(id).scrollTop=top;
+    };
+    content.prepend(back);
   }
   byId('artisan-services').replaceChildren(content);
 }
@@ -8740,12 +8835,33 @@ function warehouseItems(list) {
     .filter(({id})=>{
       const item=items[id];
       return item.slot!=='scroll' && (save.warehouseSlot==='all'||item.slot===save.warehouseSlot)
-        && (!save.warehouseSkillOnly||Boolean(item.ability||item.passive));
+        && (!save.warehouseSkillOnly||Boolean(item.ability||item.passive)) && equipmentMatches(item,warehouseQuery);
     });
   entries.sort((a,b)=>compare(items[a.id],items[b.id]) || (save.warehouseSort==='arrival' ? b.index-a.index : a.index-b.index));
   list.replaceChildren(...(entries.length
-    ? entries.map(({id,index})=>itemRow(id,'bag',index))
-    : [element('p',save.warehouseSkillOnly?'沒有符合條件的帶技能裝備。':save.warehouseSlot==='all'?'目前沒有物品。':'這個部位目前沒有物品。','empty')]));
+    ? entries.map(({id,index})=>{
+      const row=itemRow(id,'bag',index), item=items[id];
+      const actions=row.querySelector('.warehouse-item-actions');
+      if(phase==='camp'&&actions){
+        if(enhancementType(item)){
+          const enhance=button('強化','');
+          enhance.classList.add('warehouse-to-forge');
+          enhance.onclick=()=>{if(phase==='camp'&&save.bag[index]===id)openEnhancement('bag',index);};
+          actions.append(enhance);
+        }
+        if(!item.ancient&&skillSlots.has(item.slot)){
+          for(const [mode,label] of [['inlay','鑲嵌'],['extract','萃取']]){
+            if(mode==='extract'&&(!stoneSkill(itemSkill(item))||equipmentLocked(id)))continue;
+            const control=button(label,'');
+            control.classList.add('warehouse-to-forge');
+            control.onclick=()=>sendWarehouseToWorkshop(id,index,mode,control);
+            actions.append(control);
+          }
+        }
+      }
+      return row;
+    })
+    : [element('p',warehouseQuery.trim()?'沒有符合搜尋的裝備。':save.warehouseSkillOnly?'沒有符合條件的帶技能裝備。':save.warehouseSlot==='all'?'目前沒有物品。':'這個部位目前沒有物品。','empty')]));
 }
 const dollSlots=[
   ['amulet','項鍊','◇'],['helmet','頭盔','⌂'],['earring','耳環','◇'],
@@ -9266,8 +9382,11 @@ function renderWarehouse(inventory) {
   });
   const skillFilter=element('label',null,'warehouse-control warehouse-skill-filter');
   skillFilter.append(skillOnly,element('span','只看帶技能裝備'));
+  const search=equipmentSearch('搜尋技能、詞條或裝備名稱');
+  search.value=warehouseQuery;
+  search.oninput=()=>{warehouseQuery=search.value;warehouseItems(list);};
   toolbar.append(...controls,skillFilter);
-  inventory.append(element('div',`村莊倉庫 · ${warehouseCount()} / ${warehouseCapacity()} 件`,'bag-title'),toolbar,renderBulkSale(),list);
+  inventory.append(element('div',`村莊倉庫 · ${warehouseCount()} / ${warehouseCapacity()} 件`,'bag-title'),toolbar,search,renderBulkSale(),list);
   warehouseItems(list);
 }
 
@@ -11628,6 +11747,7 @@ lineageSkillIcons.royalAid="royal-art/呼喚盟友.gif";
 render();
 setupCardbookPreview();
 setupHuntingPets();
+
 
 if(creatingCharacter)showCharacterCreation();
 requestAnimationFrame(frame);
