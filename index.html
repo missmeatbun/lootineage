@@ -11788,7 +11788,7 @@ function drawMercenaryShield(ctx,unit,x,y){
   gel.addColorStop(1,'#479bd7c9');
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(x,y-.35,width,2.7,Math.min(.65,width/2));
+  ctx.rect(x,y-.35,width,2.7);
   ctx.fillStyle=gel;
   ctx.fill();
   ctx.strokeStyle='#c4edffbe';
