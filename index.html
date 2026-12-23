@@ -685,7 +685,7 @@ body[data-phase="camp"] #character-dialog.game-drawer{bottom:var(--dock-height)}
 .doll-attributes dt:has(+ #doll-int),#doll-int{top:50%}
 .doll-attributes dt:has(+ #doll-cha),#doll-cha{top:57%}
 #doll-str,#doll-agi,#doll-int,#doll-cha{left:17%;width:10%;text-align:right}
-#doll-summon-stats:not([hidden]){margin:4px 0 0;padding:4px 6px;border:1px solid #8c785d;background:#252930;color:#efdfc1;font-size:clamp(10px,2.7vw,12px);line-height:1.4}
+#doll-summon-stats{margin:4px 0 0;padding:4px 6px;border:1px solid #8c785d;background:#252930;color:#efdfc1;font-size:clamp(10px,2.7vw,12px);line-height:1.4}
 #doll-mr{display:block;left:32%;top:66%;width:11%;color:#8ec9ff;text-align:right;text-shadow:1px 0 #121014,-1px 0 #121014,0 1px #121014,0 -1px #121014}
 #doll-mr::before{content:none}
 .doll-mask-evasion{left:58.5%;top:85%;width:17.5%;height:9.2%}
@@ -1547,7 +1547,7 @@ body #album-dialog[open]:has(#preview-forge:not([hidden]).batch-results){display
 <dl id="stats" class="doll-combat-stats" aria-label="戰鬥數值"></dl>
 <div id="equipment" class="paper-doll"></div>
 </div>
-<p id="doll-summon-stats" hidden></p>
+<p id="doll-summon-stats"></p>
 </div>
 </section><div class="doll-side"><div id="doll-allocation"></div><aside id="doll-details" aria-label="裝備資訊" aria-live="polite" hidden></aside></div></div>
 </dialog>
@@ -9556,17 +9556,14 @@ function renderLootLayout(panel,interactive,scrollTop) {
   tray.scrollTop=scrollTop;
 }
 function render() {
-  const summonStats=byId('doll-summon-stats');
-  const usesSummons=save.classId==='royal'||save.classId==='mage'&&equippedSkillStacks('summoning',save.gear)>0||save.classId==='elf'&&equippedSkillStacks('elfSpirit',save.gear)>0;
-  summonStats.hidden=!usesSummons;
-  if(usesSummons){
-    const build=summonBuild(save.gear,save.attrs,save.level,1);
-    const power=summonEquipment(save.gear).reduce((sum,item)=>sum+(item.summonPower??0),0);
-    const capacity=save.classId==='royal'
-      ? '傭兵上限 '+(royalSlots(save.gear))
-      : (save.classId==='elf'||build.threshold===190?'攻擊目標 ':'召喚物數量 ')+build.count;
-    summonStats.textContent=capacity+' · 召喚物強度 +'+Math.round(power*100)+'%';
-  }
+  const hasMageSummon=save.classId==='mage'&&equippedSkillStacks('summoning',save.gear)>0;
+  const hasElfSummon=save.classId==='elf'&&equippedSkillStacks('elfSpirit',save.gear)>0;
+  const build=summonBuild(save.gear,save.attrs,save.level,1);
+  const power=summonEquipment(save.gear).reduce((sum,item)=>sum+(item.summonPower??0),0);
+  const capacity=save.classId==='royal'?'傭兵上限 '+royalSlots(save.gear)
+    : hasElfSummon||hasMageSummon&&build.threshold===190?'攻擊目標 '+build.count
+    : hasMageSummon?'召喚物數量 '+build.count:'召喚物數量 +'+(build.count-1);
+  byId('doll-summon-stats').textContent=capacity+' · 召喚物強度 +'+Math.round(power*100)+'%';
   renderQuestBadge();
   renderPetExperienceNotice();
   if(phase==='camp'||phase==='rescue')byId('quest-progress-toast').hidden=true;
