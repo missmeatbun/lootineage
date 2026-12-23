@@ -1467,6 +1467,8 @@ body #album-dialog[open]:has(#preview-forge:not([hidden]).batch-results){display
 .skill-stone-preview>div{min-width:0;overflow-wrap:anywhere}
 .skill-stone-preview small{display:block}
 .camp-option.skill-workshop-inlay{--stone-card-width:clamp(88px,27vw,104px);display:grid;grid-template-columns:minmax(0,1fr) var(--stone-card-width);gap:6px;align-items:start}
+.camp-option.skill-workshop-extract{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.skill-workshop-extract>button,.skill-workshop-extract>small,.skill-workshop-extract>.skill-stone-comparison{grid-column:1;grid-row:auto;min-width:0}
 .skill-workshop-inlay>small,.skill-workshop-inlay>.skill-stone-comparison,.skill-workshop-inlay>button{grid-column:1/-1}
 .skill-workshop-inlay select{width:100%;min-width:0}
 .skill-workshop-inlay>.skill-stone-stock-preview{min-width:0}
@@ -8052,12 +8054,14 @@ function renderSkillWorkshop(board){
     selectedWorkshopEquipment=entry?{...entry,classId:save.classId}:null;
   };
   if(workshopTab==='extract'){
+    row.classList.add('skill-workshop-extract');
     select.setAttribute('aria-label','選擇萃取裝備');
     select.append(workshopOption('選擇帶技能的裝備'));
     entries.forEach((entry,index)=>{
-      const item=items[entry.id],skill=itemSkill(item);
-      if(skill&&!item.ancient&&!equipmentLocked(entry.id))select.append(workshopOption(entry.label+' · '+item.name+' · '+stoneSkill(skill).name,String(index)));
+      const item=items[entry.id],skill=stoneSkill(itemSkill(item));
+      if(skill&&!item.ancient&&!equipmentLocked(entry.id))select.append(workshopOption(entry.label+' · '+item.name+' · '+skill.name,String(index)));
     });
+    if(select.options.length===1)select.options[0].textContent='沒有可萃取的裝備';
     const renderChoice=()=>{
       refreshPick();
       const entry=select.value===''?null:entries[Number(select.value)];
