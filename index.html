@@ -1961,8 +1961,8 @@ const mageSpellFamilies={
     {name:'極光雷電',detail:'以雷電重擊單一敵人。',effectColor:'#a0caff',mana:10,delay:6,damage:23,scale:1.45},
     {name:'究極光烈術',effectColor:'#bcafff',mana:12,delay:10,damage:41,scale:2.3,chain:[1,.76,.608,.4864,.38912,.311296],detail:'閃電在畫面內最多彈射 5 次，彈射傷害隨次數遞減。'}],
   fireball:[{},
-    {name:'火風暴',detail:'對自身周圍 2 格內的敵人造成火焰傷害。',effectColor:'#ff9254',mana:12,delay:8,range:2,radius:2,scale:1.15,self:true,minimumTargets:2,damage:20},
-    {name:'流星雨',detail:'對目標周圍 3 格內的敵人造成火焰傷害。',effectColor:'#ffb25d',mana:19,delay:11,range:6,radius:3,scale:1.6,minimumTargets:3,damage:29}],
+    {name:'火風暴',detail:'對自身周圍 2 格內的敵人造成火焰傷害。',effectColor:'#ff9254',mana:12,delay:8,range:2,radius:2,scale:1.15,self:true,damage:20},
+    {name:'流星雨',detail:'對目標周圍 3 格內的敵人造成火焰傷害。',effectColor:'#ffb25d',mana:19,delay:11,range:6,radius:3,scale:1.6,damage:29}],
 };
 const summoningRanks=[
   {id:'sourceMob45223',name:'食人妖精',hp:.18,damage:.12,cadence:4,color:'#adb291'},
@@ -2033,7 +2033,7 @@ const abilities = {
   daylight:{name:'日光術',type:'commonBuff',mana:4,delay:24,duration:12,heal:2,healEvery:2,detail:'每 2 回合自然回復 2 點生命，持續 12 回合。'},
   protection:{name:'保護罩',type:'commonBuff',mana:8,delay:16,duration:12,armor:2,detail:'護甲 +2，持續 12 回合。'},
   lightArrow:{name:'光箭',type:'commonAttack',mana:6,delay:5,range:5,damage:13,detail:'以光箭擊中 5 格內且視線可及的敵人。'},
-  fireball:{name:'燃燒的火球',effectColor:'#ee9452',type:'commonAttack',mageElfOnly:true,mana:9,delay:7,range:5,radius:2,minimumTargets:2,damage:14,scale:.9,detail:'對目標周圍 2 格內的敵人造成火焰傷害。'},
+  fireball:{name:'燃燒的火球',effectColor:'#ee9452',type:'commonAttack',mageElfOnly:true,mana:9,delay:7,range:5,radius:2,damage:14,scale:.9,detail:'對目標周圍 2 格內的敵人造成火焰傷害。'},
   vampiricTouch:{name:'吸血鬼之吻',effectColor:'#ed758e',type:'commonAttack',mageOnly:true,mana:8,delay:8,range:4,damage:16,detail:'依命中實際傷害吸血。疊層吸血比例為 32%、43%、52%，單次回復最多 12% 最大生命。'},
   summoning:{name:'召喚術',type:'magePassive',mageOnly:true,detail:'每層召喚兩到四隻，並降低可用法力上限。隨疊層改為白肥、黑肥、魔狼。'},
   holyBarrier:{name:'聖結界',type:'magePassive',mageOnly:true,detail:'持續降低受到的物理和魔法傷害。'},
@@ -4854,7 +4854,7 @@ function spellTargets(run,ability,automatic) {
     const hits=run.enemies.filter(foe=>distance(center,foe)<=ability.radius&&lineClear(run,center,foe));
     if(hits.length>best.length)best=ability.self?hits:[center,...hits.filter(foe=>foe!==center)];
   }
-  return best.length>=(automatic?ability.minimumTargets:1)?best:[];
+  return best;
 }
 function discountedMana(ability,weapon,discount){
   const staffDiscount=ability.type==='commonAttack' ? weapon?.damageManaDiscount??0 : 0;
