@@ -4073,7 +4073,7 @@ function spawnCaveWave(run) {
   return true;
 }
 
-function path(run, start, goal, approachScore, blocked, traceTwoSteps=false) {
+function path(run, start, goal, approachScore, blocked, traceTwoSteps=false, cells=run.cells) {
   const queue = [{ x: start.x, y: start.y, first: null }];
   const seen = new Set([positionKey(start)]);
   let bestStep = null;
@@ -4089,7 +4089,7 @@ function path(run, start, goal, approachScore, blocked, traceTwoSteps=false) {
     }
     for (const [dx, dy] of pathDirections) {
       const x = current.x + dx, y = current.y + dy, key = `${x},${y}`;
-      if (!run.cells.has(key) || seen.has(key) || blocked?.(x,y) || run.enemies.some(e => e !== start && e.x === x && e.y === y)) continue;
+      if (!cells.has(key) || seen.has(key) || blocked?.(x,y) || run.enemies.some(e => e !== start && e.x === x && e.y === y)) continue;
       seen.add(key);
       const next = { x, y, first: current.first ?? { x, y } };
       if(traceTwoSteps&&current.first)next.second=current.second??{x,y};
@@ -4102,7 +4102,7 @@ function path(run, start, goal, approachScore, blocked, traceTwoSteps=false) {
 const pathDirections = [[0,-1],[1,0],[-1,0],[0,1]];
 const positionKey = ({x,y}) => `${x},${y}`;
 
-function terrainDistances(run) {
+function terrainDistances(run,cells=run.cells) {
   const queue = [{x:run.x, y:run.y}];
   const distances = new Map([[positionKey(run), 0]]);
   // Ignore units here so a blocked attacker can still approach along the terrain.
@@ -4111,7 +4111,7 @@ function terrainDistances(run) {
     for (const [dx, dy] of pathDirections) {
       const next = {x:current.x+dx, y:current.y+dy};
       const key = positionKey(next);
-      if (!run.cells.has(key) || distances.has(key)) continue;
+      if (!cells.has(key) || distances.has(key)) continue;
       distances.set(key, nextDistance);
       queue.push(next);
     }
@@ -4349,16 +4349,33 @@ function pushWindTarget(run,enemy){
   }
   enemy.windResumePursuit=run.tick+2;
 }
+const summonTravelCache=new WeakMap();
+function summonTravelCells(run){
+  if(summonTravelCache.has(run.cells))return summonTravelCache.get(run.cells);
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const key of run.cells){
+    const [x,y]=key.split(',').map(Number);
+    minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+    minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+  }
+  const cells=new Set();
+  for(let y=minY;y<=maxY;y++)for(let x=minX;x<=maxX;x++)cells.add(x+','+y);
+  summonTravelCache.set(run.cells,cells);
+  return cells;
+}
+function summonPath(run,ally,goal,score,blocked,trace=false){
+  return path(run,ally,goal,score,blocked,trace,summonTravelCells(run));
+}
 function moveSummon(run,ally,ownerDistances){
   const heroTile=(x,y)=>run.x===x&&run.y===y;
   const otherSummon=(x,y)=>run.summons.some(other=>other!==ally&&other.hp>0&&other.x===x&&other.y===y);
   const ownerScore=tile=>ownerDistances.get(positionKey(tile))??Infinity;
-  const flank=tile=>ownerScore(tile)<=6&&run.enemies.some(foe=>foe.hp>0&&distance(tile,foe)===1);
+  const flank=tile=>run.cells.has(positionKey(tile))&&ownerScore(tile)<=6&&run.enemies.some(foe=>foe.hp>0&&distance(tile,foe)===1);
   const nonHeroFlank=tile=>flank(tile)&&!heroTile(tile.x,tile.y);
   const openFlank=tile=>nonHeroFlank(tile)&&!otherSummon(tile.x,tile.y);
   const unblocked=()=>false;
   for(let stride=0;stride<2;stride++){
-    const advance=(goal,blocked,approachScore,route=path(run,ally,goal,undefined,undefined,true))=>{
+    const advance=(goal,blocked,approachScore,route=summonPath(run,ally,goal,undefined,undefined,true))=>{
       let next=route?.first;
       if(next&&blocked(next.x,next.y)){
         // Cross an occupied tile only when there is time to land past it this tick.
@@ -4370,7 +4387,7 @@ function moveSummon(run,ally,ownerDistances){
         }
         next=null;
       }
-      next??=path(run,ally,goal,approachScore,blocked);
+      next??=summonPath(run,ally,goal,approachScore,blocked);
       if(!next)return false;
       Object.assign(ally,next);
       return true;
@@ -4378,10 +4395,10 @@ function moveSummon(run,ally,ownerDistances){
     const distanceToOwner=ownerScore(ally);
     if(distanceToOwner<=6&&run.enemies.length>0){
       if(openFlank(ally))break;
-      const openRoute=path(run,ally,openFlank,undefined,undefined,true);
+      const openRoute=summonPath(run,ally,openFlank,undefined,undefined,true);
       if(openRoute&&advance(openFlank,otherSummon,undefined,openRoute))continue;
       if(nonHeroFlank(ally))break;
-      const stackRoute=path(run,ally,nonHeroFlank,undefined,undefined,true);
+      const stackRoute=summonPath(run,ally,nonHeroFlank,undefined,undefined,true);
       if(stackRoute){
         if(advance(nonHeroFlank,unblocked,undefined,stackRoute))continue;
         break;
@@ -4392,14 +4409,14 @@ function moveSummon(run,ally,ownerDistances){
         if(advance(tile=>heroTile(tile.x,tile.y),unblocked))continue;
       }
     }
-    if(distanceToOwner<=2||!advance(tile=>ownerScore(tile)<=2&&!heroTile(tile.x,tile.y)&&!otherSummon(tile.x,tile.y),otherSummon,ownerScore))break;
+    if(distanceToOwner<=2||!advance(tile=>run.cells.has(positionKey(tile))&&ownerScore(tile)<=2&&!heroTile(tile.x,tile.y)&&!otherSummon(tile.x,tile.y),otherSummon,ownerScore))break;
   }
 }
 function moveRangedSpirit(run,ally,ownerDistances,hasTarget,outOfLeash){
   const living=run.enemies.filter(foe=>foe.hp>0);
   const ownerRange=tile=>ownerDistances.get(positionKey(tile))??Infinity;
   const blocked=(x,y)=>run.summons.some(other=>other!==ally&&other.hp>0&&other.x===x&&other.y===y);
-  const clearShot=tile=>living.some(foe=>distance(tile,foe)<=ally.range&&lineClear(run,tile,foe));
+  const clearShot=tile=>run.cells.has(positionKey(tile))&&living.some(foe=>distance(tile,foe)<=ally.range&&lineClear(run,tile,foe));
   const nearest=tile=>Math.min(...living.map(foe=>distance(tile,foe)));
   if(hasTarget&&!outOfLeash){
     const current=nearest(ally);
@@ -4411,15 +4428,15 @@ function moveRangedSpirit(run,ally,ownerDistances,hasTarget,outOfLeash){
     return;
   }
   const shot=tile=>ownerRange(tile)<=6&&clearShot(tile);
-  const follow=tile=>ownerRange(tile)<=3;
+  const follow=tile=>run.cells.has(positionKey(tile))&&ownerRange(tile)<=3;
   if(!outOfLeash)ally.regroupDelay=0;
-  if(outOfLeash&&!path(run,ally,follow,undefined,blocked)){
+  if(outOfLeash&&!summonPath(run,ally,follow,undefined,blocked)){
     ally.regroupDelay=(ally.regroupDelay??0)+1;
     if(ally.regroupDelay<3)return;
     const spot=[...ownerDistances].filter(([,d])=>d>0&&d<=2).map(([key])=>{
       const [x,y]=key.split(',').map(Number);
       return {x,y};
-    }).filter(tile=>!blocked(tile.x,tile.y)&&!living.some(foe=>distance(tile,foe)===0))
+    }).filter(tile=>run.cells.has(positionKey(tile))&&!blocked(tile.x,tile.y)&&!living.some(foe=>distance(tile,foe)===0))
       .sort((a,b)=>nearest(b)-nearest(a)||ownerRange(a)-ownerRange(b))[0];
     if(spot){
       Object.assign(ally,spot);ally.regroupDelay=0;
@@ -4431,10 +4448,10 @@ function moveRangedSpirit(run,ally,ownerDistances,hasTarget,outOfLeash){
   for(let i=0;i<2;i++){
     if(outOfLeash?follow(ally):shot(ally))return;
     const next=outOfLeash
-      ?path(run,ally,follow,ownerRange,blocked)
-      :path(run,ally,tile=>shot(tile)&&nearest(tile)>=3,undefined,blocked)
-        ??path(run,ally,shot,undefined,blocked)
-        ??(ownerRange(ally)>3?path(run,ally,follow,ownerRange,blocked):null);
+      ?summonPath(run,ally,follow,ownerRange,blocked)
+      :summonPath(run,ally,tile=>shot(tile)&&nearest(tile)>=3,undefined,blocked)
+        ??summonPath(run,ally,shot,undefined,blocked)
+        ??(ownerRange(ally)>3?summonPath(run,ally,follow,ownerRange,blocked):null);
     if(!next)return;
     Object.assign(ally,next);
   }
@@ -4654,8 +4671,8 @@ function step(run, gear, events) {
         continue;
       }
     }
-    const adjacent=run.enemies.find(foe=>foe.hp>0&&distance(ally,foe)<=(ally.range??1)&&lineClear(run,ally,foe));
-    const ownerDistance=(ownerDistances??=terrainDistances(run)).get(positionKey(ally))??Infinity;
+    const adjacent=run.cells.has(positionKey(ally))&&run.enemies.find(foe=>foe.hp>0&&distance(ally,foe)<=(ally.range??1)&&lineClear(run,ally,foe));
+    const ownerDistance=(ownerDistances??=terrainDistances(run,summonTravelCells(run))).get(positionKey(ally))??Infinity;
     const outOfLeash=ownerDistance>6;
     const ready=run.tick>=ally.nextAttackTick;
     const closest=()=>Math.min(...run.enemies.filter(foe=>foe.hp>0).map(foe=>distance(ally,foe)));
