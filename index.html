@@ -1852,6 +1852,7 @@ items['catalog-a20236'].classes=Object.keys(characterClasses);
 for(const [tier,name,magicArmor] of [[3,'精靈護法盾',3],[4,'精靈抗魔盾',5]]){
   const id='catalog-magic-shield-t'+tier;
   items[id]={...items[equipmentBaseId('shield',tier)],name,magicArmor,
+    safeEnhancement:items['catalog-a20236'].safeEnhancement,
     iconUrl:items['catalog-a20236'].iconUrl,classes:[...items['catalog-a20236'].classes]};
   additionalEquipmentDrops.get('shield:'+tier).push(id);
 }
