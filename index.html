@@ -2467,10 +2467,11 @@ const slotAffixes={
   boots:[...defenseAffixes,'dodge'],
   earring:[...offenseAffixes,'manaRegen'],
 };
+const summonPowerSlots=['weapon','offhand','gloves','amulet','ring','ring2','earring'];
 function equipmentAffixPool(baseId){
   const slot=items[baseId]?.slot;
   return Object.hasOwn(slotAffixes,slot)
-    ? [...coreAffixes,...slotAffixes[slot],...(['weapon','offhand','gloves','amulet','ring','ring2','earring'].includes(slot)?['cha','summonPower']:[])].filter(key=>eligible(baseId,key)) : [];
+    ? [...coreAffixes,...slotAffixes[slot],...(summonPowerSlots.includes(slot)?['cha','summonPower']:[])].filter(key=>eligible(baseId,key)) : [];
 }
 function affixEntryKey(entry){return entry.split('.',1)[0];}
 function affixCountFor(entries,key){return entries.filter(entry=>affixEntryKey(entry)===key).length;}
@@ -2487,6 +2488,10 @@ if(hardRouteTuning.some(({index,name})=>routeStages[index]?.name!==name||routeSt
   throw new Error('困難獵場順序與地圖資料不同');
 }
 const hardBaseVariants={
+  beast:{name:'獸王',stat:'summonPower',label:'召喚物強度',min:3,max:5},
+  hawk:{name:'鷹眼',stat:'range',label:'普攻射程',min:1,max:1},
+  assault:{name:'強襲',stat:'windPushBonus',label:'擊退距離',min:1,max:1},
+  greed:{name:'貪婪',stat:'lootGreed',label:'黃紅裝掉落',min:1,max:1},
   arms:{name:'鍛刃',stat:'attack',label:'攻擊',min:0,max:5},
   heavy:{name:'重甲',stat:'armor',label:'護甲',min:0,max:2},
   ward:{name:'抗魔',stat:'magicArmor',label:'魔防',min:2,max:9,armorCost:2},
@@ -2505,17 +2510,23 @@ const hardBaseBandBonus={
   life:[0,19,28,32,36],
 };
 function hardVariantsFor(item,band=0){
-  if(item.slot==='weapon'&&!item.staff)return ['arms'];
-  if(['armor','shirt','boots','belt'].includes(item.slot))return item.armor>=2?['heavy','ward','life']:['life'];
-  if(item.slot==='cloak'||item.slot==='helmet'&&item.magicArmor>0)return ['ward'];
-  if(item.staff)return [item.damageManaDiscount?'mana':'power'];
-  return [];
+  const options=[];
+  if(item.slot==='weapon'&&!item.staff)options.push('arms');
+  if(item.staff)options.push(item.damageManaDiscount?'mana':'power');
+  if(['armor','shirt','boots','belt'].includes(item.slot))options.push(...(item.armor>=2?['heavy','ward','life']:['life']));
+  if(item.slot==='cloak'||item.slot==='helmet'&&item.magicArmor>0)options.push('ward');
+  if(item.shield||item.slot==='gloves')options.push('heavy','ward','life');
+  if(summonPowerSlots.includes(item.slot))options.push('beast');
+  if(item.slot==='weapon'&&item.range>1&&!item.reach&&!item.staff)options.push('hawk','assault');
+  if(['earring','amulet','ring'].includes(item.slot))options.push('greed');
+  return options;
 }
 function applyHardBase(item,key,roll,band=0){
   const variant=hardBaseVariants[key];
-  const baseValue=(item[variant.stat]??0)+hardBaseBandBonus[key][band];
+  const bandBonus=hardBaseBandBonus[key]?.[band]??0;
+  const baseValue=(item[variant.stat]??0)+(key==='heavy'&&item.slot==='gloves'?Math.floor(bandBonus/2):bandBonus);
   if(variant.armorCost)item.armor=Math.max(0,(item.armor??0)-variant.armorCost);
-  item[variant.stat]=baseValue+roll;
+  item[variant.stat]=baseValue+roll*(key==='beast'?.01:1);
   if(key==='mana'&&band>=3)item.manaRegen=(item.manaRegen??0)+1;
   item.name=item.name+'（'+variant.name+'）';
   item.hardBase={key,roll,label:variant.label,value:baseValue+roll,min:baseValue+(key==='arms'?2:key==='ward'?5:variant.min),max:baseValue+variant.max,band};
@@ -3489,10 +3500,10 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet) {
     attack:bonus.attack*impactRate*(projectile?1:1+(classTalent.royalMelee??0)),
     royalVigor:vigorRate,royalGuard:guardRate,royalSteel:steel,royalImpact:impact,royalAid:aid,
     royalPrototype:isRoyal?{gear,attrs:stats}:null,
-    maxHp:Math.round(talented.maxHp*role.hp*(1+(classTalent.hp??0))*(1+(collection?.health??0))*(1+wolfBonus)*vigorRate*100)/100,
+    maxHp:Math.round(talented.maxHp*role.hp*(1+(classTalent.hp??0))*(1+(collection?.health??0))*(1+wolfBonus)*vigorRate*(1-equipped.reduce((sum,item)=>sum+(item.lootGreed??0),0)*.01)*100)/100,
     maxMp:Math.round(talented.maxMp*(1+(classTalent.mana??0))*(1+(collection?.mana??0))*(1+wolfBonus)*vigorRate*100)/100,
     moveBonus:talented.moveBonus+(projectile?(classTalent.stride??0):0),
-    range:weapon.range, projectile, classId, damageManaDiscount:weapon.damageManaDiscount??0,
+    range:weapon.range, windPushBonus:weapon.windPushBonus??0, lootGreed:equipped.reduce((sum,item)=>sum+(item.lootGreed??0),0), lootGreedPoints:equipped.reduce((sum,item)=>sum+(item.lootGreed??0),0)/2, summonPower:summonEquipment(gear).reduce((sum,item)=>sum+(item.summonPower??0),0), projectile, classId, damageManaDiscount:weapon.damageManaDiscount??0,
     enhancementSpellDamage:weapon.enhancementSpellDamage??0,
     dragonArmorSkills:isElf?Object.fromEntries(['armor','cloak'].map(slot=>[slot,items[gear[slot]]?.ability])):undefined,
     wind,fire,earth,water,windPotency,firePotency,earthPotency,waterPotency,
@@ -4314,8 +4325,13 @@ function pushWindTarget(run,enemy){
   const safe=tile=>run.cells.has(tile.x+','+tile.y)&&run.enemies.every(other=>other===enemy||distance(other,tile)>0);
   const first=cardinalNeighbors(enemy).find(tile=>distance(run,tile)>distance(run,enemy)&&safe(tile));
   if(!first)return;
-  const second={x:2*first.x-enemy.x,y:2*first.y-enemy.y};
-  Object.assign(enemy,safe(second)?second:first);
+  const dx=first.x-enemy.x,dy=first.y-enemy.y;
+  Object.assign(enemy,first);
+  for(let i=1;i<2+(run.stats.windPushBonus??0);i++){
+    const next={x:enemy.x+dx,y:enemy.y+dy};
+    if(!safe(next))break;
+    Object.assign(enemy,next);
+  }
   enemy.windResumePursuit=run.tick+2;
 }
 function moveSummon(run,ally,ownerDistances){
@@ -5124,8 +5140,19 @@ function equipmentDropQualityWeights(run) {
   return weights;
 }
 
+function greedyQualityWeights(run,weights){
+  const greed=run.stats?.lootGreed??0;
+  if(!greed)return weights;
+  const cap=rarities[run.stage?.progression?.maxQuality]?.bonus??4;
+  const ranks=[3,4].filter(rank=>rank<=cap);
+  const common=weights.slice(0,3).reduce((sum,w)=>sum+w,0);
+  if(!ranks.length||!common)return weights;
+  const total=weights.reduce((sum,w)=>sum+w,0);
+  const addition=Math.min(greed*total/200,common/ranks.length);
+  return weights.map((weight,rank)=>rank<3?weight*(1-addition*ranks.length/common):weight+(ranks.includes(rank)?addition:0));
+}
 function rollDropQuality(run) {
-  const weights=equipmentDropQualityWeights(run);
+  const weights=greedyQualityWeights(run,equipmentDropQualityWeights(run));
   let roll=run.rng()*weights.reduce((total,weight)=>total+weight,0);
   return dropQualities[weights.findIndex(weight=>(roll-=weight)<0)];
 }
@@ -5163,6 +5190,13 @@ function loot(run) {
       if(!run.greenPortal){
         if(chance<purple)quality='rare';
         else if(chance<purple+.46)quality='forged';
+        if(chance<purple+.46&&run.stats?.lootGreed){
+          const cap=rarities[run.stage?.progression?.maxQuality]?.bonus??4;
+          const boost=run.stats.lootGreed/200;
+          const draw=run.rng();
+          if(cap>=4&&draw<boost)quality='relic';
+          else if(cap>=3&&draw<boost*(cap>=4?2:1))quality='epic';
+        }
       }
     }
     if(quality==='common')quality='forged';
@@ -7393,7 +7427,7 @@ function compareEquipmentSlot(id,slot,before) {
   const rows=element('dl',null,'comparison-stats');
   for(const [key,label,rate] of [
     ['attack','攻擊'],['offhandAttack','副手武器傷害基準'],['armor','護甲'],['magicArmor','魔防'],['lifeOnKill','擊殺回血'],['manaRegen','週期回魔'],['maxHp','最大生命'],['maxMp','最大法力'],
-    ['range','射程'],['attackEvery','攻擊間隔（回合）'],['critMultiplier','暴擊倍率'],['stunChance','暈眩率',true],['spell','法術加成'],['enhancementSpellDamage','法杖主目標加傷'],['damageManaDiscount','傷害法術省魔'],['crit','暴擊率',true],['dodge','閃避率',true],
+    ['range','射程'],['windPushBonus','擊退距離加成'],['lootGreedPoints','黃裝、紅裝各增加的百分點'],['summonPower','召喚物強度',true],['attackEvery','攻擊間隔（回合）'],['critMultiplier','暴擊倍率'],['stunChance','暈眩率',true],['spell','法術加成'],['enhancementSpellDamage','法杖主目標加傷'],['damageManaDiscount','傷害法術省魔'],['crit','暴擊率',true],['dodge','閃避率',true],
   ]) {
     const unit=rate?100:1;
     const left=before[key]*unit, right=after[key]*unit, delta=Math.round((right-left)*100)/100;
@@ -7465,7 +7499,8 @@ function itemRow(id, kind, index) {
   if(item.hardBase){
     const {label,value,min,max}=item.hardBase;
     const recovery=item.hardBase.key==='mana'&&item.hardBase.band>=3?' · 週期回魔 +1':'';
-    info.append(element('small','基礎'+label+' '+value+'（'+min+'～'+max+'）'+recovery,'hard-base-roll'));
+    const special={beast:'召喚物強度 +'+item.hardBase.roll+'%',hawk:'弓弩普攻射程 +1 格',assault:'觸發擊退時距離 +1 格',greed:'黃裝、紅裝各 +0.5 個百分點 · 最大生命 −1%'}[item.hardBase.key];
+    info.append(element('small',special??('基礎'+label+' '+value+'（'+min+'～'+max+'）'+recovery),'hard-base-roll'));
   }
   if(item.affixLines?.length){
     const affixes=element('small',null,'weapon-affixes');
@@ -11748,6 +11783,7 @@ lineageSkillIcons.royalAid="royal-art/呼喚盟友.gif";
 render();
 setupCardbookPreview();
 setupHuntingPets();
+
 
 
 if(creatingCharacter)showCharacterCreation();
