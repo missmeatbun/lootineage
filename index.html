@@ -6101,6 +6101,7 @@ class PixelWorld {
       if (flash) this.ctx.filter='none';
       if (drawn) {
         const barY=y-(entity.visualScale>1?20:entity.elite?16:8);
+        drawMercenaryShield(this.ctx,entity,x,barY);
         this.box('#231c23',x,barY,12,2);
         if(entity.elite){
           this.ctx.fillStyle='#ffe0a0';
@@ -6119,6 +6120,7 @@ class PixelWorld {
       this.box('#f4cf86',x+5,y-3,2,1);
     } else if (entity.hp) {
       const width = Math.ceil(Math.min(1,entity.hp / entity.maxHp) * 12);
+      drawMercenaryShield(this.ctx,entity,x,y-4);
       this.box('#231c23',x,y-4,12,2);
       this.box(entity.summoned?'#73bf89':entity.elite?'#e8bd67':'#b06157',x,y-4,width,2);
     }
@@ -11761,6 +11763,23 @@ function royalSlots(gear){
  const bonus=['earring','ring','ring2'].reduce((sum,slot)=>sum+(items[gear[slot]]?.summonCount??0),0);
  return Math.min(1+rank,1+bonus);
 }
+function drawMercenaryShield(ctx,unit,x,y){
+  if(!unit.royalRole||unit.hp<=0||!unit.royalShield||!unit.royalShieldInitial||!run||run.tick>=run.royalShieldUntil)return;
+  const width=14*Math.min(1,unit.royalShield/unit.royalShieldInitial);
+  const gel=ctx.createLinearGradient(x,y-.6,x,y+2.6);
+  gel.addColorStop(0,'#e0fbff');
+  gel.addColorStop(.43,'#9fddf4');
+  gel.addColorStop(1,'#62b9e6');
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x-1,y-.6,width,3.2,Math.min(.8,width/2));
+  ctx.fillStyle=gel;
+  ctx.fill();
+  ctx.strokeStyle='#d6f6ff';
+  ctx.lineWidth=.5;
+  ctx.stroke();
+  ctx.restore();
+}
 function castRoyalAid(run,events,automatic){
  const rank=run.stats.royalAid;
  if(!rank||run.tick<(run.royalAidAt??0)||run.mp<22)return '';
@@ -11774,6 +11793,7 @@ function castRoyalAid(run,events,automatic){
  run.cooldowns.royalAid=abilities.royalAid.delay;
  for(const target of group){
   target.royalShield=hpMax(target)*(rank===3&&target.hp/hpMax(target)<.30?.22:[0,.08,.12,.16][rank]);
+  target.royalShieldInitial=target.royalShield;
   events.push({x:target.x,y:target.y,target,style:'heal',text:'護盾',color:'#9edcff'});
  }
  gainMastery(run,'royalAid',34);
