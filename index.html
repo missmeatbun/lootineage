@@ -564,6 +564,13 @@ body .expedition>.meters{color:#ece7db}
 .status-meter[data-stat="hp"]{--meter-track:var(--lineage-bar-467);--meter-fill:var(--lineage-bar-468)}
 .status-meter[data-stat="mp"]{--meter-track:var(--lineage-bar-459);--meter-fill:var(--lineage-bar-460)}
 .status-meter::before{content:"";position:absolute;inset:0;background:var(--meter-fill) center / 100% 100% no-repeat;clip-path:inset(0 calc(100% - var(--meter-percent,0%)) 0 0)}
+.status-meter[data-stat="hp"]::after{
+ content:"";position:absolute;inset:0 auto 0 0;width:var(--royal-ward-percent,0%);
+ box-sizing:border-box;
+ background:linear-gradient(180deg,#d8f6ffb8 0%,#88d9ff85 36%,#368dcd66 74%,#9de5ff9c 100%);
+ box-shadow:inset 0 0 0 1px #c4edffbe;pointer-events:none;
+ transition:width .16s linear;
+}
 .status-meter progress{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
 /* Gold-foil headings on the stone interface. */
 body>header .brand h1,body[data-phase="camp"] #location {
@@ -7687,6 +7694,7 @@ function updateMeters() {
     const percent=max>0?Math.max(0,Math.min(100,100*value/max)):0;
     meter.parentElement.style.setProperty('--meter-percent',percent+'%');
     const ward=id==='hp'&&run&&run.tick<run.royalShieldUntil?Math.ceil(run.royalShield??0):0;
+    if(id==='hp')meter.parentElement.style.setProperty('--royal-ward-percent',ward?100*shieldCoverage(run.royalShield,max)+'%':'0%');
     byId(id + '-text').textContent = `${shownValue} / ${shownMax}` + (id==='hp'&&run?.holyBarrier>0 ? ` · 結界 ${Math.ceil(run.holyBarrier)}` : '')+(ward?' · 護盾 '+ward:'');
     const paperMeter=byId('doll-'+id);
     paperMeter.max=max;
@@ -11767,17 +11775,24 @@ function royalSlots(gear){
  const bonus=['earring','ring','ring2'].reduce((sum,slot)=>sum+(items[gear[slot]]?.summonCount??0),0);
  return Math.min(1+rank,1+bonus);
 }
+function shieldCoverage(shield,maxHp){
+  return maxHp>0?Math.max(0,Math.min(1,shield/maxHp)):0;
+}
 function drawMercenaryShield(ctx,unit,x,y){
-  if(!unit.royalRole||unit.hp<=0||!unit.royalShield||!unit.royalShieldInitial||!run||run.tick>=run.royalShieldUntil)return;
-  const width=14*Math.min(1,unit.royalShield/unit.royalShieldInitial);
+  if(!unit.royalRole||unit.hp<=0||!run||run.tick>=run.royalShieldUntil)return;
+  const width=12*shieldCoverage(unit.royalShield??0,unit.maxHp);
+  if(!width)return;
+  const gel=ctx.createLinearGradient(x,y-.35,x,y+2.35);
+  gel.addColorStop(0,'#d8f6ffdc');
+  gel.addColorStop(.45,'#88d9ff99');
+  gel.addColorStop(1,'#479bd7c9');
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(x-1,y-.6,width,3.2,Math.min(.8,width/2));
-  ctx.strokeStyle='#234663';
-  ctx.lineWidth=1.4;
-  ctx.stroke();
-  ctx.strokeStyle='#b9eeff';
-  ctx.lineWidth=.7;
+  ctx.roundRect(x,y-.35,width,2.7,Math.min(.65,width/2));
+  ctx.fillStyle=gel;
+  ctx.fill();
+  ctx.strokeStyle='#c4edffbe';
+  ctx.lineWidth=.45;
   ctx.stroke();
   ctx.restore();
 }
