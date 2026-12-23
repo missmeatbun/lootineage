@@ -567,9 +567,7 @@ body .expedition>.meters{color:#ece7db}
 .status-meter[data-stat="hp"]::after{
  content:"";position:absolute;inset:0 auto 0 0;width:var(--royal-ward-percent,0%);
  box-sizing:border-box;
- background:linear-gradient(180deg,#d8f6ffb8 0%,#88d9ff85 36%,#368dcd66 74%,#9de5ff9c 100%);
- box-shadow:inset 0 0 0 1px #c4edffbe;pointer-events:none;
- transition:width .16s linear;
+ background:rgba(142,215,255,.55);border-block:1px solid rgba(190,235,255,.85);pointer-events:none;
 }
 .status-meter progress{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0}
 /* Gold-foil headings on the stone interface. */
@@ -10135,7 +10133,7 @@ function markEvents(start) {
         magic381Sounds(event.magic381Impact,world.flight(event.magic381Targets[0]));
     }
   }
-  const attacks=recent.filter(event=>event.style!=='enemy'&&event.target&&event.text);
+  const attacks=recent.filter(event=>event.style!=='enemy'&&!event.royalWard&&event.target&&event.text);
   const impact=attacks.find(event=>event.crit)??attacks[0]??recent.find(event=>event.style==='enemy');
   const hitEvent=attacks.find(event=>event.source===run);
   const hurtEvent=recent.find(event=>event.style==='enemy'&&event.target===run&&event.text!=='抵擋');
@@ -11785,19 +11783,12 @@ function drawMercenaryShield(ctx,unit,x,y){
   if(!unit.royalRole||unit.hp<=0||!run||run.tick>=run.royalShieldUntil)return;
   const width=12*shieldCoverage(unit.royalShield??0,unit.maxHp);
   if(!width)return;
-  const gel=ctx.createLinearGradient(x,y-.35,x,y+2.35);
-  gel.addColorStop(0,'#d8f6ffdc');
-  gel.addColorStop(.45,'#88d9ff99');
-  gel.addColorStop(1,'#479bd7c9');
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(x,y-.35,width,2.7);
-  ctx.fillStyle=gel;
-  ctx.fill();
-  ctx.strokeStyle='#c4edffbe';
-  ctx.lineWidth=.45;
-  ctx.stroke();
-  ctx.restore();
+  const previousFill=ctx.fillStyle;
+  ctx.fillStyle='rgba(142,215,255,0.55)';
+  ctx.fillRect(x,y,width,2);
+  ctx.fillStyle='rgba(190,235,255,0.85)';
+  ctx.fillRect(x,y-.35,width,.5);
+  ctx.fillStyle=previousFill;
 }
 function castRoyalAid(run,events,automatic){
  const rank=run.stats.royalAid;
@@ -11813,7 +11804,7 @@ function castRoyalAid(run,events,automatic){
  for(const target of group){
   target.royalShield=hpMax(target)*(rank===3&&target.hp/hpMax(target)<.30?.22:[0,.08,.12,.16][rank]);
   target.royalShieldInitial=target.royalShield;
-  events.push({x:target.x,y:target.y,target,style:'heal',text:'護盾',color:'#9edcff'});
+  events.push({x:target.x,y:target.y,target,style:'heal',royalWard:true,text:'護盾',color:'#9edcff'});
  }
  gainMastery(run,'royalAid',34);
  return '施放呼喚盟友。';
