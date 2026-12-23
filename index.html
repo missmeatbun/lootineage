@@ -2482,6 +2482,9 @@ function equipmentAffixPool(baseId){
   return Object.hasOwn(slotAffixes,slot)
     ? [...coreAffixes,...slotAffixes[slot],...(summonPowerSlots.includes(slot)?['cha','summonPower']:[])].filter(key=>eligible(baseId,key)) : [];
 }
+function omitKnightOnlySummonRoll(pool,classes,key){
+  return classes?.length===1&&classes[0]==='knight'?pool.filter(entry=>entry!==key):pool;
+}
 function affixEntryKey(entry){return entry.split('.',1)[0];}
 function affixCountFor(entries,key){return entries.filter(entry=>affixEntryKey(entry)===key).length;}
 function sampleEquipmentAffix(pool,entries,rng){
@@ -2555,7 +2558,7 @@ function applyEquipmentAffix(item,entry,depth,greater=false){
 function rollSlotEquipment(baseId,quality,depth,rng,hardMode=false,hardBand=0,focus=[]){
   const count=affixCounts[quality];
   if(!count)return baseId;
-  const pool=equipmentAffixPool(baseId),entries=[];
+  const pool=omitKnightOnlySummonRoll(equipmentAffixPool(baseId),items[baseId]?.classes,'summonPower'),entries=[];
   while(entries.length<count){
     const preferred=pool.filter(key=>focus.includes(key)&&affixCountFor(entries,key)<2);
     const entry=sampleEquipmentAffix(preferred.length&&rng()<.24?preferred:pool,entries,rng);
@@ -2568,7 +2571,7 @@ function rollSlotEquipment(baseId,quality,depth,rng,hardMode=false,hardBand=0,fo
   entries.sort();
   const id=[baseId,quality,'a3-'+depth,entries.join(',')];
   if(hardMode){
-    const choices=hardVariantsFor(items[baseId],hardBand);
+    const choices=omitKnightOnlySummonRoll(hardVariantsFor(items[baseId],hardBand),items[baseId].classes,'beast');
     const key=choices.length?choices[Math.floor(rng()*choices.length)]:'none';
     const variant=hardBaseVariants[key];
     const minimum=key==='arms'?2:key==='ward'?5:variant?.min;
@@ -2749,7 +2752,7 @@ function enhanceEquipment(id,scrollId,rng=Math.random) {
   const originalKeys=originalEnhancementKeys(source);
   const additions=extra?extra.split(','):[];
   const legacyCount=oldV3?Number(oldV3[3]):additions.length;
-  const pool=equipmentAffixPool(source.split(/[:~]/,1)[0]);
+  const pool=omitKnightOnlySummonRoll(equipmentAffixPool(source.split(/[:~]/,1)[0]),original.classes,'summonPower');
   const previousCount=additions.length;
   while(target>rank&&additions.length+originalKeys.length<target){
     const entry=sampleEquipmentAffix(pool,[...originalKeys,...additions],rng);
@@ -8342,7 +8345,7 @@ function unsealAncient(expectedId,index,rng=Math.random){
  if(!key||scrollIndex<0)return null;
  const choices=Object.entries(ancientBases[key].pool).flatMap(([role,skills])=>skills.map(skill=>'ancient:'+key+':'+role+':'+skill));
  const selection=choices[Math.floor(rng()*choices.length)];
- const pool=equipmentAffixPool(ancientBases[key].family);
+ const pool=omitKnightOnlySummonRoll(equipmentAffixPool(ancientBases[key].family),Object.keys(ancientBases[key].pool),'summonPower');
  const entries=[];
  for(let index=0;index<affixCounts.relic;index++){
   const entry=sampleEquipmentAffix(pool,entries,rng);
