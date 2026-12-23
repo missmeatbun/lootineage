@@ -4370,7 +4370,7 @@ function moveSummon(run,ally,ownerDistances){
   const heroTile=(x,y)=>run.x===x&&run.y===y;
   const otherSummon=(x,y)=>run.summons.some(other=>other!==ally&&other.hp>0&&other.x===x&&other.y===y);
   const ownerScore=tile=>ownerDistances.get(positionKey(tile))??Infinity;
-  const flank=tile=>run.cells.has(positionKey(tile))&&ownerScore(tile)<=6&&run.enemies.some(foe=>foe.hp>0&&distance(tile,foe)===1);
+  const flank=tile=>run.cells.has(positionKey(tile))&&run.enemies.some(foe=>foe.hp>0&&distance(tile,foe)===1);
   const nonHeroFlank=tile=>flank(tile)&&!heroTile(tile.x,tile.y);
   const openFlank=tile=>nonHeroFlank(tile)&&!otherSummon(tile.x,tile.y);
   const unblocked=()=>false;
@@ -4393,7 +4393,7 @@ function moveSummon(run,ally,ownerDistances){
       return true;
     };
     const distanceToOwner=ownerScore(ally);
-    if(distanceToOwner<=6&&run.enemies.length>0){
+    if(run.enemies.length>0){
       if(openFlank(ally))break;
       const openRoute=summonPath(run,ally,openFlank,undefined,undefined,true);
       if(openRoute&&advance(openFlank,otherSummon,undefined,openRoute))continue;
@@ -4427,7 +4427,7 @@ function moveRangedSpirit(run,ally,ownerDistances,hasTarget,outOfLeash){
     if(retreat)Object.assign(ally,retreat);
     return;
   }
-  const shot=tile=>ownerRange(tile)<=6&&clearShot(tile);
+  const shot=clearShot;
   const follow=tile=>run.cells.has(positionKey(tile))&&ownerRange(tile)<=3;
   if(!outOfLeash)ally.regroupDelay=0;
   if(outOfLeash&&!summonPath(run,ally,follow,undefined,blocked)){
@@ -4451,6 +4451,7 @@ function moveRangedSpirit(run,ally,ownerDistances,hasTarget,outOfLeash){
       ?summonPath(run,ally,follow,ownerRange,blocked)
       :summonPath(run,ally,tile=>shot(tile)&&nearest(tile)>=3,undefined,blocked)
         ??summonPath(run,ally,shot,undefined,blocked)
+        ??summonPath(run,ally,shot)
         ??(ownerRange(ally)>3?summonPath(run,ally,follow,ownerRange,blocked):null);
     if(!next)return;
     Object.assign(ally,next);
@@ -4673,7 +4674,7 @@ function step(run, gear, events) {
     }
     const adjacent=run.cells.has(positionKey(ally))&&run.enemies.find(foe=>foe.hp>0&&distance(ally,foe)<=(ally.range??1)&&lineClear(run,ally,foe));
     const ownerDistance=(ownerDistances??=terrainDistances(run,summonTravelCells(run))).get(positionKey(ally))??Infinity;
-    const outOfLeash=ownerDistance>6;
+    const outOfLeash=run.enemies.length===0&&ownerDistance>6;
     const ready=run.tick>=ally.nextAttackTick;
     const closest=()=>Math.min(...run.enemies.filter(foe=>foe.hp>0).map(foe=>distance(ally,foe)));
     if(audit){
