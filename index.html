@@ -1598,7 +1598,7 @@ body #album-dialog[open]:has(#preview-forge:not([hidden]).batch-results){display
 <script src="smooth-sprites.js"></script>
 <script src="darkelf-art.js"></script>
 <script src="spirit-tomb-assets.js"></script>
-<script src="forms.js"></script>
+<script src="forms.js?v=2"></script>
 <script src="hunting-pet-rabbit.js"></script>
 <script src="lineage-sfx/monsters.js"></script>
 <script src="lineage-form-sfx/forms.js"></script>
@@ -4994,10 +4994,13 @@ function cast(run, gear, events, id, automatic = false, sacrifice = false) {
   const discount=sacrifice?null:talentSpellDiscount(run,stacks,mastered,ability.type==='commonAttack');
   const mana=id==='soulExchange'?0:knightHealingMana(run.classId,id,discountedMana(ability,items[gear.weapon],discount));
   if(run.mp<mana)return '';
+  const groupHeal=id==='mend'&&!sacrifice&&ability.name==='體力回復術';
+  const healableSummons=groupHeal?(run.summons??[]).filter(ally=>ally.hp>0):[];
   if(filters){
     const stats=run.stats??characterStats(gear,{},[],run.classId);
-    if(!autoCastConditionPasses(filters.hp,run.hp,stats.maxHp)||
-      !autoCastConditionPasses(filters.mp,run.mp,usableMana(stats)))return '';
+    const hpPasses=autoCastConditionPasses(filters.hp,run.hp,stats.maxHp)||
+      healableSummons.some(ally=>autoCastConditionPasses(filters.hp,ally.hp,ally.maxHp));
+    if(!hpPasses||!autoCastConditionPasses(filters.mp,run.mp,usableMana(stats)))return '';
   }
   if(automatic&&!ability.chain&&run.classId==='mage'&&ability.type==='commonAttack'&&id!=='vampiricTouch'&&
     equippedSkillStacks('mend',gear)&&run.mp-mana<abilities.mend.mana)return '';
@@ -5079,16 +5082,25 @@ function cast(run, gear, events, id, automatic = false, sacrifice = false) {
     return '施放'+ability.name+'。';
   }
 
-  const groupHeal=id==='mend'&&!sacrifice&&run.classId==='mage'&&stacks===3&&run.stats?.summonRank>0;
-  const wolves=groupHeal?run.summons.filter(ally=>ally.hp>0):[];
-  const groupReady=wolves.some(ally=>ally.hp<ally.maxHp*.60);
+  const groupReady=healableSummons.some(ally=>{
+    if(ally.hp>=ally.maxHp)return false;
+    if(!automatic)return true;
+    return filters?.hp?.enabled
+      ? autoCastConditionPasses(filters.hp,ally.hp,ally.maxHp)
+      : ally.hp<ally.maxHp*.60;
+  });
   if(!groupReady&&(run.hp>=maxHp||(automatic&&!filters?.hp?.enabled&&run.hp/maxHp>.7)))return '';
   const wasBelowHalf=run.hp<maxHp*.5;
   const heal=ability.type==='elfHeal'?(maxHp*.13+spell*.40):(18+spell*1.5);
   const effect=Math.min(maxHp-run.hp,Math.round(heal*strength*(1+(run.stats?.classTalent?.heal??0))));
   run.hp+=effect;
-  for(const wolf of wolves)wolf.hp=Math.min(wolf.maxHp,wolf.hp+wolf.maxHp*.24);
-  events.push({x:run.x,y:run.y,fromX:run.x,fromY:run.y,style:'ward',text:`+${Math.round(effect)}`,color:'#a9d69b'});
+  for(const ally of healableSummons){
+    const restored=Math.min(ally.maxHp-ally.hp,ally.maxHp*.24);
+    if(restored<=0)continue;
+    ally.hp+=restored;
+    events.push({x:ally.x,y:ally.y,style:'ward',text:`+${Math.round(restored)}`,color:'#a9d69b'});
+  }
+  if(effect>0)events.push({x:run.x,y:run.y,fromX:run.x,fromY:run.y,style:'ward',text:`+${Math.round(effect)}`,color:'#a9d69b'});
   run.mp-=mana;
   talentAfterSpell(run,discount,{healed:effect,wasBelowHalf});
   run.cooldowns[castId] = groupHeal?ability.delay*.8:ability.delay;
@@ -5882,9 +5894,16 @@ function drawBattleForm(ctx,name,action,heading,progress,x,y){
   const alternate={idle:['walk'],walk:['idle'],attack:['cast','idle','walk'],cast:['attack','idle','walk']};
   const chosen=[action,...alternate[action]].find(key=>battleFormFrames(name,key,heading)?.length);
   const sequence=battleFormFrames(name,chosen,heading);
-  if(chosen==='walk'&&action!=='walk')progress=0;
+  const phase=progress;
+  if(chosen==='walk'&&action==='idle')progress=0;
   if(!sequence)return false;
   const [asset,sx,w,h,ax,ay]=sequence[Math.min(sequence.length-1,Math.floor(progress*sequence.length))];
+  if((action==='attack'||action==='cast')&&(chosen==='walk'||chosen==='idle')){
+    const angle=((heading??5)-3)*Math.PI/4;
+    const lunge=Math.sin(Math.PI*phase)*5;
+    x+=Math.cos(angle)*lunge;
+    y+=Math.sin(angle)*lunge;
+  }
   const image=battleFormImage(asset);
   if(!image.naturalWidth)return false;
   const scale=.34;
@@ -10175,7 +10194,7 @@ function markEvents(start) {
     struck.add(event.target);
     playTombSound(sound.hit,event.at-at+world.flight(event),.60);
   }
-  if(hitEvent&&run.classId==='darkelf'){
+  if(hitEvent&&run.classId==='darkelf'&&!formSounds?.attack){
     const attackIds=run.heroSprite==='darkelfClaw'?[1517,1518,1519]:[1515,1516];
     void playLineageSound(attackIds[Math.floor(Math.random()*attackIds.length)],0,.48);
   }
