@@ -1865,10 +1865,19 @@ for(const [tier,name,magicArmor] of [[3,'精靈護法盾',3],[4,'精靈抗魔盾
 }
 const royalBaseFamilies=new Set(['dagger','sword','sabre','mail','shield','hood','boots','cloak','gloves','shirt','belt','ring','charm','earring']);
 const royalCatalogNames=new Set(['木盾','皮甲','精靈鏈甲','抗魔法鏈甲','銀長劍','銀劍','長劍','武士刀','抗魔法頭盔','抗魔法斗篷','力量手套','鋼鐵手套','鋼鐵長靴']);
+const royalExtraBases=new Set([
+  'catalog-w1','catalog-w8','catalog-w9','catalog-w64','catalog-w144','catalog-w142',
+  'catalog-w148','catalog-w138','catalog-w139','catalog-w141','catalog-w146','catalog-w95',
+  'catalog-w93','catalog-w103','catalog-w101','catalog-w94','catalog-w107','catalog-w171',
+  'catalog-w176','catalog-w128','catalog-a20002','catalog-a20149','catalog-a20091','catalog-a20162',
+  'catalog-a20052','catalog-a20073','catalog-a20213','catalog-a20199','catalog-a20201','catalog-a20220',
+  'catalog-a20228','catalog-a20312','catalog-a20319','catalog-a20309','relic','axe-t2',
+  'axe-t3','axe-t4','mace-t2','mace-t3','mace-t4',
+]);
 for(const [id,item] of Object.entries(items)){
   if(['earring','ring','amulet'].includes(item.slot)){
     item.classes=Object.keys(characterClasses);
-  }else if((!id.startsWith('catalog-')&&royalBaseFamilies.has(item.family))||royalCatalogNames.has(item.name)){
+  }else if((!id.startsWith('catalog-')&&royalBaseFamilies.has(item.family))||royalCatalogNames.has(item.name)||royalExtraBases.has(id)){
     item.classes=[...new Set([...(item.classes??[]),'royal'])];
   }
 }
@@ -2482,6 +2491,9 @@ function equipmentAffixPool(baseId){
   return Object.hasOwn(slotAffixes,slot)
     ? [...coreAffixes,...slotAffixes[slot],...(summonPowerSlots.includes(slot)?['cha','summonPower']:[])].filter(key=>eligible(baseId,key)) : [];
 }
+function equipmentRollClasses(baseId,classes){
+  return royalExtraBases.has(baseId)?classes?.filter(role=>role!=='royal'):classes;
+}
 function filterSummonRolls(pool,classes){
   if(classes?.length!==1)return pool;
   if(classes[0]==='knight')return pool.filter(key=>!['summonPower','beast'].includes(key));
@@ -2561,7 +2573,8 @@ function applyEquipmentAffix(item,entry,depth,greater=false){
 function rollSlotEquipment(baseId,quality,depth,rng,hardMode=false,hardBand=0,focus=[]){
   const count=affixCounts[quality];
   if(!count)return baseId;
-  const pool=filterSummonRolls(equipmentAffixPool(baseId),items[baseId]?.classes),entries=[];
+  const classes=equipmentRollClasses(baseId,items[baseId]?.classes);
+  const pool=filterSummonRolls(equipmentAffixPool(baseId),classes),entries=[];
   while(entries.length<count){
     const preferred=pool.filter(key=>focus.includes(key)&&affixCountFor(entries,key)<2);
     const entry=sampleEquipmentAffix(preferred.length&&rng()<.24?preferred:pool,entries,rng);
@@ -2570,11 +2583,11 @@ function rollSlotEquipment(baseId,quality,depth,rng,hardMode=false,hardBand=0,fo
   }
   const slot=items[baseId].slot;
   const numberChance=slot==='earring'?.12:hardMode&&slot==='ring'?.10:0;
-  if(numberChance&&filterSummonRolls(['summonCount'],items[baseId].classes).length&&rng()<numberChance)entries[entries.length-1]='summonCount.1';
+  if(numberChance&&filterSummonRolls(['summonCount'],classes).length&&rng()<numberChance)entries[entries.length-1]='summonCount.1';
   entries.sort();
   const id=[baseId,quality,'a3-'+depth,entries.join(',')];
   if(hardMode){
-    const choices=filterSummonRolls(hardVariantsFor(items[baseId],hardBand),items[baseId].classes);
+    const choices=filterSummonRolls(hardVariantsFor(items[baseId],hardBand),classes);
     const key=choices.length?choices[Math.floor(rng()*choices.length)]:'none';
     const variant=hardBaseVariants[key];
     const minimum=key==='arms'?2:key==='ward'?5:variant?.min;
@@ -2755,7 +2768,8 @@ function enhanceEquipment(id,scrollId,rng=Math.random) {
   const originalKeys=originalEnhancementKeys(source);
   const additions=extra?extra.split(','):[];
   const legacyCount=oldV3?Number(oldV3[3]):additions.length;
-  const pool=filterSummonRolls(equipmentAffixPool(source.split(/[:~]/,1)[0]),original.classes);
+  const baseId=source.split(/[:~]/,1)[0];
+  const pool=filterSummonRolls(equipmentAffixPool(baseId),equipmentRollClasses(baseId,original.classes));
   const previousCount=additions.length;
   while(target>rank&&additions.length+originalKeys.length<target){
     const entry=sampleEquipmentAffix(pool,[...originalKeys,...additions],rng);
