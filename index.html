@@ -11053,6 +11053,12 @@ function sendSantaProfile(){
   'crit','critMultiplier','manaRegen','summonRank','summonPotency','swordCounter','meditation'];
  const combat=Object.fromEntries(keys.map(key=>[key,stats[key]??(key==='summonPotency'?1:0)]));
  combat.projectile=Boolean(stats.projectile);
+ if(role==='mage'||role==='elf'){
+  const preview={classId:role,level:save.level,stats,mp:stats.maxMp,x:3,y:3,cells:new Set(['2,3','3,2','4,3','3,4']),form};
+  startMageFloor(preview);
+  combat.summons=preview.summons.map(unit=>({kind:unit.id,hp:unit.maxHp,attack:unit.attack,
+   armor:unit.armor,magicArmor:unit.magicArmor,cadence:unit.cadence,range:unit.range??1,extraTargets:unit.extraTargets??0}));
+ }
  if(role==='royal'){
   const gear=save.gear;
   const recruitRank=equippedSkillStacks('royalRecruit',gear);
