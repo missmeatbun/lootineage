@@ -4772,7 +4772,7 @@ function step(run, gear, events) {
       if(absorb)ally.royalShield-=absorb;
       const damage=hit-absorb;
       ally.hp=Math.max(0,ally.hp-damage);
-      events.push({x:ally.x,y:ally.y,fromX:foe.x,fromY:foe.y,source:foe,target:ally,style:'enemy',enemyArrow:foe.islandArrow,magicImpact:!!foe.magicAttack,text:'−'+damage,color:foe.magicAttack?'#d2b4ff':'#f39185'});
+      events.push({x:ally.x,y:ally.y,fromX:foe.x,fromY:foe.y,source:foe,target:ally,style:'enemy',enemyArrow:foe.islandArrow,magicImpact:!!foe.magicAttack,text:damage?'−'+Math.max(1,Math.round(damage)):'抵擋',color:foe.magicAttack?'#d2b4ff':damage?'#f39185':'#a0caef'});
       continue;
     }
 
