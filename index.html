@@ -2562,15 +2562,16 @@ function applyHardBase(item,key,roll,band=0){
   item.name=item.name+'（'+variant.name+'）';
   item.hardBase={key,roll,label:variant.label,value:baseValue+roll,min:baseValue+(key==='arms'?2:key==='ward'?5:variant.min),max:baseValue+variant.max,band};
 }
-function applyEquipmentAffix(item,entry,depth,greater=false){
+function applyEquipmentAffix(item,entry,depth,greaterVersion=0){
   const [key,rollText,...extra]=entry.split('.');
   const def=equipmentAffixDefs[key];
   const roll=Number(rollText);
   if(!def||extra.length||!Number.isInteger(roll)||String(roll)!==rollText||roll<def.range[0]||roll>def.range[1])return false;
-  const amount=(def.convert?def.convert(roll,depth):roll)*(greater?1.25:1);
+  const effectiveRoll=greaterVersion===2?def.range[1]:roll;
+  const amount=(def.convert?def.convert(effectiveRoll,depth):effectiveRoll)*[1,1.25,1.5][greaterVersion];
   item[key]=(item[key]??0)+amount*(def.percent?.01:1);
-  item.affixLines.push((greater?'✦ ':'')+def.label+' +'+amount+(def.percent?'%':''));
-  if(greater)item.greaterAffix={key,amount};
+  item.affixLines.push((greaterVersion?'✦ ':'')+def.label+' +'+amount+(def.percent?'%':''));
+  if(greaterVersion)item.greaterAffix={key,amount};
 
   return true;
 }
@@ -2606,7 +2607,7 @@ function rollSlotEquipment(baseId,quality,depth,rng,hardMode=false,hardBand=0,fo
       id[3]=entries.join(',');
     }
     const greater=upgraded?eligible[Math.floor(rng()*eligible.length)]:-1;
-    if(variant||greater>=0)id.push('h1-'+key+'-'+roll+'-'+(greater+1)+(variant&&hardBand?'-b'+hardBand:''));
+    if(variant||greater>=0)id.push((greater>=0?'h2-':'h1-')+key+'-'+roll+'-'+(greater+1)+(variant&&hardBand?'-b'+hardBand:''));
   }
   const encoded=id.join(':');
   return restoreKnightItem(encoded)?encoded:baseId;
@@ -2904,14 +2905,16 @@ function restoreKnightItem(id) {
     if(entries.length!==affixCounts[quality])return false;
     const base=items[baseId];
     const item={...base,quality,affixLines:[],value:Math.round(base.value*rarities[quality].price)};
-    let greater=-1;
+    let greater=-1,greaterVersion=0;
     if(rest.length){
-      const metadata=rest[0].match(/^h1-([a-z]+)-(\d{1,2})-([0-4])(?:-b([1-4]))?$/);
+      const metadata=rest[0].match(/^h([12])-([a-z]+)-(\d{1,2})-([0-4])(?:-b([1-4]))?$/);
       if(!metadata||base.gearTier!==4||quality==='common'||quality==='uncommon')return false;
-      const [,variantKey,rollText,affixIndex,bandText]=metadata;
+      const [,version,variantKey,rollText,affixIndex,bandText]=metadata;
+      greaterVersion=Number(version);
       const band=Number(bandText??0);
       const roll=Number(rollText);
       greater=Number(affixIndex)-1;
+      if(greaterVersion===2&&greater<0)return false;
       if(greater>=0&&(!entries[greater]||!hardAffixes.has(affixEntryKey(entries[greater]))))return false;
       if(variantKey==='none'){
         if(roll!==0||greater<0||band)return false;
@@ -2925,7 +2928,7 @@ function restoreKnightItem(id) {
     for(const [index,entry] of entries.entries()){
       const key=affixEntryKey(entry);
       const countAffix=key==='summonCount'&&['earring','ring'].includes(base.slot)&&affixCountFor(entries,key)===1;
-      if((!countAffix&&!pool.includes(key))||affixCountFor(entries,key)>2||!applyEquipmentAffix(item,entry,Number(slotTier[1]),index===greater))return false;
+      if((!countAffix&&!pool.includes(key))||affixCountFor(entries,key)>2||!applyEquipmentAffix(item,entry,Number(slotTier[1]),index===greater?greaterVersion:0))return false;
     }
     items[id]=item;
     return true;
