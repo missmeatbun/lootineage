@@ -2680,7 +2680,8 @@ function restoreEnhancedItem(id) {
   const startingRank=rarities[item.quality??'common'].bonus;
   const currentRank=Math.max(startingRank,Math.min(4,peak-enhancementSafety(item)-1));
   const legacyRank=item.safeEnhancement===6?Math.max(startingRank,Math.min(4,peak-5)):currentRank;
-  const v3=savedRank?.match(/^v3r([0-4])b([0-4])l([0-4])$/);
+  const v4=savedRank?.match(/^v4r([0-4])b([0-4])l([0-4])g([1-4])$/);
+  const v3=v4??savedRank?.match(/^v3r([0-4])b([0-4])l([0-4])$/);
   const relative=v3??savedRank?.match(/^v2r([0-4])b([0-4])$/);
   if(!relative&&savedRank!==undefined&&(item.safeEnhancement!==6||!/^r[0-4]$/.test(savedRank)))return false;
   const rank=relative?Number(relative[1]):savedRank===undefined?legacyRank:Number(savedRank.slice(1));
@@ -2695,6 +2696,9 @@ function restoreEnhancedItem(id) {
   if(legacyCount>additions.length)return false;
   const legacyAdds=additions.slice(0,legacyCount);
   const newAdds=additions.slice(legacyCount);
+  const starIndex=v4?Number(v4[4])-1:-1;
+  if(v4&&(item.greaterAffix||starIndex<legacyCount||starIndex>=additions.length||
+    !hardAffixes.has(affixEntryKey(additions[starIndex]))))return false;
   const allowed=legacyEnhancementKeys(baseId);
   if(new Set(legacyAdds).size!==legacyAdds.length||legacyAdds.some(key=>!allowed.includes(key)||existing.includes(key)))return false;
   const pool=equipmentAffixPool(baseId);
@@ -2730,7 +2734,9 @@ function restoreEnhancedItem(id) {
       upgraded.affixLines.push(def.label+' +'+Math.round(amount)+(def.percent?'%':''));
     }
     const depth=Number(source.split(':')[2]?.match(/^a3-(\d+)$/)?.[1])||base.gearTier||1;
-    for(const entry of newAdds)if(!applyEquipmentAffix(upgraded,entry,depth))return false;
+    for(const [index,entry] of newAdds.entries()){
+      if(!applyEquipmentAffix(upgraded,entry,depth,index+legacyCount===starIndex?2:0))return false;
+    }
   }
   if(type==='weapon'){
     if(item.staff&&item.damageManaDiscount){
@@ -2768,7 +2774,8 @@ function enhanceEquipment(id,scrollId,rng=Math.random) {
   const original=items[source], rank=rarities[original.quality??'common'].bonus;
   const earnedRank=rarities[item.quality??'common'].bonus;
   const target=peak>Number(oldPeak??0)?Math.max(earnedRank,relativeEnhancementRank(original,peak)):earnedRank;
-  const oldV3=savedRank?.match(/^v3r([0-4])b([0-4])l([0-4])$/);
+  const oldV4=savedRank?.match(/^v4r([0-4])b([0-4])l([0-4])g([1-4])$/);
+  const oldV3=oldV4??savedRank?.match(/^v3r([0-4])b([0-4])l([0-4])$/);
   const preservedRank=oldV3?Number(oldV3[2]):savedRank?.startsWith('v2')?Number(savedRank.at(-1)):earnedRank;
   const originalKeys=originalEnhancementKeys(source);
   const additions=extra?extra.split(','):[];
@@ -2781,9 +2788,14 @@ function enhanceEquipment(id,scrollId,rng=Math.random) {
     if(!entry)return undefined;
     additions.push(entry);
   }
-  const tag=oldV3||additions.length>previousCount
-    ? 'v3r'+target+'b'+preservedRank+'l'+legacyCount
-    : 'v2r'+target+'b'+preservedRank;
+  let star=oldV4?Number(oldV4[4]):0;
+  if(!item.greaterAffix&&additions.length>previousCount){
+    const eligible=additions.flatMap((entry,index)=>index>=previousCount&&hardAffixes.has(affixEntryKey(entry))?[index+1]:[]);
+    if(eligible.length&&rng()<.10)star=eligible[Math.floor(rng()*eligible.length)];
+  }
+  const rankTag='r'+target+'b'+preservedRank;
+  const tag=star?'v4'+rankTag+'l'+legacyCount+'g'+star
+    :oldV3||additions.length>previousCount?'v3'+rankTag+'l'+legacyCount:'v2'+rankTag;
   const parts=[source,level,peak,additions.join(','),tag];
   const result=parts.join('!');
   return restoreKnightItem(result)?result:undefined;
