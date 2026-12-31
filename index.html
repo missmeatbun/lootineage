@@ -1205,6 +1205,7 @@ body #character-dialog.game-drawer,body #album-dialog.game-drawer{background:#3b
 .island-entry-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .island-entry-options button{min-height:38px}
 #island-entry:not([open]) .island-entry-options{display:none}
+#dream-island-entry .island-entry-options{grid-template-columns:minmax(0,1fr)}
 #expedition-dialog .preview-form-picker{flex:none;margin:6px 9px 0;padding:7px 9px}.preview-form-picker summary{cursor:pointer;color:#ecd49f}.preview-form-picker[open] summary{margin-bottom:6px}
 #preview-expedition-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;max-height:160px;overflow:auto}#preview-expedition-options button{padding:5px;text-align:left;font-size:.83rem}#preview-expedition-options button[aria-pressed=true]{border-color:#f3d19a;color:#f3d19a}
 </style><style>
@@ -1489,10 +1490,12 @@ body #album-dialog[open]:has(#preview-forge:not([hidden]).batch-results){display
 .skill-workshop-inlay .skill-inlay-target{display:grid;gap:4px;min-width:0;align-content:start}
 .skill-workshop-inlay .skill-inlay-target .skill-stone-preview{max-width:100%}
 .skill-stone-art{width:38px;height:38px;object-fit:contain;flex:none}
+.blizzard-stone{display:inline-grid;place-items:center;border:1px solid currentColor;border-radius:50%;background:radial-gradient(ellipse,#607890,#172638 73%);box-shadow:inset 0 0 3px currentColor;overflow:hidden}
+.blizzard-stone img{width:88%;height:88%;object-fit:contain;opacity:.86;transform:translate(1px,-1px);mask-image:radial-gradient(ellipse,#000 64%,transparent 83%)}
 .skill-stone-name.quality-common{color:#d7d4d0}.skill-stone-name.quality-forged{color:#7eb7ff}
 .skill-stone-name.quality-rare{color:#c19af9}.skill-stone-name.quality-epic{color:#edce77}.skill-stone-name.quality-relic{color:#ff8278}
 </style>
-<script defer src="island-media/combat.js"></script>
+<script src="island-media/combat.js"></script>
 <style>
 #new-year-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4;mix-blend-mode:screen}
 #new-year-layer img{position:absolute;transform:translate(-50%,-50%);height:auto;object-fit:contain}
@@ -1503,7 +1506,7 @@ body #album-dialog[open]:has(#preview-forge:not([hidden]).batch-results){display
 #new-year-notice{position:absolute;z-index:6;bottom:12%;left:50%;transform:translateX(-50%);padding:8px 12px;border:1px solid #c2a974;background:#302a27;color:#ffe3a4;white-space:nowrap;pointer-events:none}
 body:not([data-phase="camp"]) :is(#new-year-layer,#new-year-button,#new-year-notice){display:none}
 </style>
-</head>
+<style>#dream-loot-dialog{width:min(560px,94vw);max-height:85dvh} #dream-loot-dialog .dialog-body{overflow:auto;max-height:70dvh;padding:12px;display:grid;gap:8px} #dream-loot-dialog details p{margin:6px 0} body[data-phase=combat] #controls > [data-action=dream-equipment-log]{grid-column:1;grid-row:1;justify-self:start;min-height:44px}</style></head>
 <body>
 <header><div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>Lootineage</h1></div></div></header>
 <main>
@@ -1604,7 +1607,7 @@ body:not([data-phase="camp"]) :is(#new-year-layer,#new-year-button,#new-year-not
 <dialog id="expedition-dialog" class="game-dialog game-drawer" aria-labelledby="expedition-title">
 <div class="dialog-heading"><h2 id="expedition-title">傳送師 · 選擇獵場</h2><button type="button" data-action="close-dialog" aria-label="關閉獵場選擇">×</button></div>
 <div id="expedition-difficulty" class="expedition-difficulty" role="group" aria-label="獵場難度"></div>
-<details id="preview-expedition-form" class="preview-form-picker"><summary id="preview-expedition-label">本趟變身 · 骷髏</summary><div id="preview-expedition-options"></div></details>
+
 <details class="expedition-potion-prep" id="expedition-potions" aria-label="遠征藥劑"></details>
 <div class="character-body expedition-route" id="expedition-route" tabindex="0" aria-label="關卡列表"></div>
 </dialog>
@@ -1986,7 +1989,17 @@ const knightPassives={
   swordCounter:{name:'反擊屏障',ratios:[0,.55,.70,.85],detail:'裝備雙手劍時，貼身受擊最多每回合反擊一隻。反擊無法暴擊，並重置普攻間隔。'},
 };
 const commonSpells=['teleport','daylight','protection','lightArrow','holyWeapon'];
+const blizzardVisualRoot='dream-island/';
+const blizzardSheet=new Image();
+blizzardSheet.src=blizzardVisualRoot+'blizzard.png';
+const blizzardIce=Array.from({length:8},(_,i)=>{const frame=new Image();frame.src=blizzardVisualRoot+'176_'+i+'.png';return frame;});
+const blizzardRanks=[
+ {mana:10,delay:8,damage:12,scale:.85,range:3,radius:3,freeze:0},
+ {mana:15,delay:11,damage:20,scale:1.05,range:4,radius:4,freeze:0},
+ {mana:22,delay:15,damage:26,scale:1.25,range:5,radius:5,freeze:3},
+];
 const mageSpellFamilies={
+  blizzard:blizzardRanks,
   lightArrow:[{},
     {name:'極光雷電',detail:'以雷電重擊單一敵人。',effectColor:'#a0caff',mana:10,delay:6,damage:23,scale:1.45},
     {name:'究極光烈術',effectColor:'#bcafff',mana:12,delay:10,damage:41,scale:2.3,chain:[1,.76,.608,.4864,.38912,.311296],detail:'閃電在畫面內最多彈射 5 次，彈射傷害隨次數遞減。'}],
@@ -2015,7 +2028,7 @@ function summonEquipment(gear){
 function summonBuild(gear,attrs,level,skill){
  const equipped=summonEquipment(gear);
  const get=key=>equipped.reduce((sum,item)=>sum+(item[key]??0),0);
- const cha=(attrs.cha??0)+get('cha');
+ const cha=(attrs.cha??0)+get('cha')+(dreamSetCounts(gear).使魔>=4?10:0);
  const [threshold,id,name,hp,attack,armor,mr,cadence]=newSummons.findLast(row=>row[0]<=cha&&row[0]<=(attrs.maxSummonThreshold??Infinity));
  const scale=.10+.90*(level-1)/99;
  const rank=[0,.84,.92,1][skill];
@@ -2041,6 +2054,7 @@ function soulExchangeReady(run,stats){
   return run.hp>stats.maxHp*soulExchangeHealthFloor&&run.mp<usableMana(stats);
 }
 const abilities = {
+  blizzard:{name:'冰雪暴',type:'commonAttack',mageOnly:true,self:true,effectColor:'#b9e9ff',detail:'周身冰雪魔法。三層時一般怪 15%、菁英 10% 機率冰凍，首領免疫。',...blizzardRanks[0]},
   royalRecruit:{name:'援護盟友',type:'magePassive',royalOnly:true,detail:'裝備後派騎士出戰。一、二、三層上限為 2、3、4 名。召喚物數量每 +1，依序追加妖精、黑暗妖精、法師。'},
   royalVigor:{name:'激勵士氣',type:'magePassive',royalOnly:true,detail:'提高王子的最大生命與法力，以及傭兵的最大生命。'},
   royalSteel:{name:'鋼鐵士氣',type:'magePassive',royalOnly:true,detail:'提高王子的護甲和魔防。三層可減輕一次高傷害受擊，冷卻 20 秒。'},
@@ -2346,7 +2360,7 @@ const knightSpellTiers={
   elfSpirit:1,
   darkDouble:0,darkFang:0,darkEvade:1,darkFury:1,darkBreak:1,darkBurn:2,
   teleport:0,daylight:0,protection:0,lightArrow:0,holyWeapon:0,mend:2,
-  fireball:1,vampiricTouch:1,summoning:1,holyBarrier:1,meditation:1,
+  blizzard:3,fireball:1,vampiricTouch:1,summoning:1,holyBarrier:1,meditation:1,
   elfWind:1,elfFire:1,elfEarth:1,elfWater:1,tripleShot:1,soulExchange:1,
   impactStun:2,reinforcedArmor:1,thornArmor:2,shieldDefense:2,swordCounter:3,bodyStrength:2,
 };
@@ -2764,6 +2778,15 @@ function restoreEnhancedItem(id) {
 }
 function enhanceEquipment(id,scrollId,rng=Math.random) {
   if(typeof id!=='string')return undefined;
+  const tagged=/^ds([0-4])[|](.+)$/.exec(id);
+  if(tagged){
+    const [,index,base]=tagged;
+    const upgraded=enhanceEquipment(base,scrollId,rng);
+    if(!upgraded)return upgraded;
+    if(upgraded===base)return id;
+    const result=dreamSetItemId(upgraded,dreamSetKeys[Number(index)]);
+    return restoreKnightItem(result)?result:undefined;
+  }
   if(id.includes('@')){
     const [base,skill]=id.split('@');
     const upgraded=enhanceEquipment(base,scrollId,rng);
@@ -2832,7 +2855,7 @@ const ancientDark=['darkEvade','darkDouble','darkFury','darkFang','darkBurn'];
 const ancientElfMelee=['elfFire','elfEarth','elfWater','soulExchange'];
 const ancientElfRanged=['elfWind','elfEarth','elfWater','tripleShot','soulExchange'];
 const ancientRoyalArmor=['royalVigor','royalSteel','royalImpact','royalAid'];
-const ancientMageArmor=['fireball','vampiricTouch','summoning','holyBarrier','meditation'];
+const ancientMageArmor=['fireball','vampiricTouch','summoning','holyBarrier','meditation','blizzard'];
 const ancientScaleIcons={"sealed":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABwAAAAZCAYAAAAiwE4nAAAESElEQVR4nK2WLXDcOBTH/w6SmcxstoIqc9iG7cIty7EcS1hyLC1qg3JF17K0KA1KgrqLWrOz0a1RLRZBmdlMYhbzzVN6vX5kZvd6fTOe2V1L7yf939cCGyxN+XhwMBvfXZ+PUqbjt++vL07Hw8PZSOs2+SLb+fIL52ycTuX4x/nB+P7dxfjn+8vx4uIZcpmhVhqL/QUuL47H2SwfT0/3x+PTg7EwA3alwO/PD0Dr6QD/rCF/3wEXs3y8vnwWANeX5zg52g8vbldLLFcrqLqGUgad9ShshmLdQooM1nrUgwAGh0YbNE0b1q8bDWN6HP26wPXlS3z86324wPHhIsB3ujiDgUBVlqjKClpr9J3HXi4ABmjTQYgMiz2B/cxC8xxxlkInEnnisScYdoWA8wPavkOW8XAY8kM+X71+hSyT6CVdhI07ar1GbYHOWVg/wA8eXd9hWSho3cFbj66zcNYiYx6z2GDpBRKeQqADTzI0xtDZMAweSmkkCQsqsRjgLIaiA6gGgI924FxkjYZDDGNcgDjvkcQsPLSJJCWZut4B1mG3Uxg6g65zUKSIcTCdQxwTiEE1JvhR2gRwoT1MWfybNF43sFzCe/85uNOpwHQqkaZZkHRdGxRlE2QzzkK7e7nXa40BQAxATgTyXIDFDNY6DNaj9Qy27+D7NvoM7LSCA0OWpeAJx2KWoygUnp5dRVXdQEwyzOcSIsuCU8kBwTz6WIRYz/ckWMLw6s0qKksVoLu5DPE0LEVizddl0fcumgkGLiU8PH57SiAdTkRSWmdDHOnWlJEUF4kebCLReR6kIxAZ7Tt7cRuVdQOZSzAWB/m/q0O1usXVizfRalVHX9aN94hIalKbYryYyyAlJYbwGqXn4Z1z/qt9SrXR2dlVlOkSbdtH3wHrTzf61qh4KYZamwAqyvsspNgZyjxVIeUMs5l8sNMUlfrK785Di740Ovm6MTg6nMOY7h6sDYRI8fL8OS7PT2gNqurhA39rG4FkVaWikydv72XMsvDbzc0HzB8f4fEvJ1gV9VawrYEH+9Px7esnmOaPIARHLiU+LK/wYfk6PKfHi60a99ZAxhj0ncYjmWKx2IMQCZRa4+r2JrSvw5NneGiS/BCQHFFqN8rAOh9aHFnCGea5xOA96uoGs+nuNrzNwJQn6HuLOGFhRJWVBuccd1Sf3ofkoQkRf+qf/xsYMwYxSUD9i4HBDo5KCG3boVxr9M6FREo5/znAIWYwrcUAD8YpS9PwO2f3zb1Z6yAv4De52vKGE4k1z5EIGdoO1RyNMJoonXUUTCw1oL0gqTcmzkagqQokRkFDwKeSOg8mIgvyIknDQO57B10WcM5trMeNQK37SNd1xNUSpu1R4v6fgOcJsjRBogqYcoW6Vj+v05DVqo3s3RoJffYp7jAJpaJ1G1GD39bP1kCytnURM3WYDjRBWrXdrX4YiE9TxZYruOL2v24N9jeOJ2elkt5BrwAAAABJRU5ErkJggg==","ancient":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABsAAAAZCAYAAADAHFVeAAADSUlEQVR4nKWWL1A6URDH90zYsGHTSNSmJrAxphuSNDUh7Yg05pfAJiQ0CU2SEqVJUpLSgCQ0adDebz47rIPKDDi3M2/uePd2v7vf/fMQWSHRaNQFQeCQeDzufn7v9/uuWCy6WCz269tP2Vj8EYlEXCqVcg8PD87k8/NTEomE1Ot1KRaL8vb25nzfd7Vazd3d3bnn52dJJpPy+PgonAf85eVFz2DvGxibHx8fang6nUqtVpPNzU3J5/NSLpcVpNVqyWg0km63K81mUw4ODgQnBoOBzGYzAfDp6UnP39/fS6/Xk+vra8EednG+VCq5jUgkoqg3NzdSqVTUMEZ839d9DB0eHir45eWlGo/H4/otlUrp2t7elvF4rM7s7u6qPnawiR76+/v7stFoNDw8YeEtxni/urqSTqcjk8lEfxOZAbAHdQhA6OA0T0DY4zcrFospOBFrzqCAD3hGJBiORqO62MfA6+urKhko7yx0eeKQscQeCz2k0WjoUjA7aJEh0JjJZJQyckSkuVxOc4YRFgbYN32iJXLeoRUGsIczk8nE+4qMTXiFc3JTrVbl+PjYu7291X2A9/b21CA0bW1tqVGMn56eKgsXFxd6nj2c3dnZUSYI4qv0QeUAJU4FHR0dea1Wy5tH7Rl9GCAi8oBxHDNnq9WqnkcvnU57FAc2cQr9b31WKBTk5OTEM6VFwTMoIadnZ2daOEQHILk06hel0+l42ANoOBx638Da7fYvEGt0aMR7wKCJyOg/8sc+wPTrMn2qfekEWSaz2QxKtdmJgmptt9uaRwBhBIqbzeZSZxdlJRiCIYwTgTU004KcnZ+fE+1KoLXBstmsg3sSDihPIiSXPINssHIIrw1GRUElZR8EgbYA1BX+FbTHypWyLLsR/gyGEaoOsMXhC6UZP6Og7+/vWqWhwcgL3gPIxKB/2LOxxpClKok+NBgg5Mne6TeqkDYAnEih1Ro8FBhijcs9Z9UIMP1mUTF5QoPhNWJXik0Tu3osnzIfAKHAmBg2G6GKKLgFGMJGHd8Z3AyAUGAMYkYZYwk6AYVOa3CiYyTZ4A4FZsJghS4iIhLopEC63e5a0+NPYMh4PPbs78P8Flgb6M9gMr8dqMDFab6u/AcJB2t+CSZklwAAAABJRU5ErkJggg=="};
 const ancientSwordSkills={knight:[...ancientKnight,'thornArmor','shieldDefense'],elf:ancientElfMelee,darkelf:ancientDark,royal:ancientRoyalArmor};
 const ancientBases={
@@ -2856,6 +2879,64 @@ for(const [key,base] of Object.entries(ancientBases)){
  items['ancient-sealed-'+key]={name:'被遺忘的'+base.label+ancientVariantLabel(base),slot:'scroll',size:[1,2],value:0,icon:template.icon,iconUrl:artKey==='scale'?ancientScaleIcons.sealed:`ancient-icons/${artKey}-sealed.jpg`,ancientSeal:key};
 }
 items[ancientScrollId]={...items[Object.keys(items).find(id=>items[id].slot==='scroll')],name:'古代的卷軸',slot:'scroll',size:[1,1],value:0,scrollType:'ancient',iconUrl:'ancient-icons/ancient-scroll.jpg',ancientMaterial:true};
+const elixirItems={
+ 'dream-elixir-str':{attr:'str',name:'力量萬能藥',image:'萬能藥－力量.png'},
+ 'dream-elixir-agi':{attr:'agi',name:'敏捷萬能藥',image:'萬能藥－敏捷.png'},
+ 'dream-elixir-int':{attr:'int',name:'智力萬能藥',image:'萬能藥－智力.png'},
+ 'dream-elixir-cha':{attr:'cha',name:'魅力萬能藥',image:'萬能藥－魅力.png'},
+ 'dream-elixir-white':{name:'純白的萬能藥',image:'萬能藥－純白.png'},
+};
+const whiteElixir='dream-elixir-white';
+const drinkableElixirs=Object.keys(elixirItems).filter(id=>id!==whiteElixir);
+function elixirLedger(record){
+ return Object.fromEntries(drinkableElixirs.map(id=>{
+  const attr=elixirItems[id].attr, value=record?.[attr];
+  return [attr,Number.isSafeInteger(value)&&value>=0?value:0];
+ }));
+}
+function elixirExchange(record,id){
+ if(!drinkableElixirs.includes(id))return null;
+ let paid=0;
+ const bag=record.bag.filter(item=>{
+  if(item!==whiteElixir||paid===3)return true;
+  paid++;return false;
+ });
+ if(paid!==3)return null;
+ return {...record,bag:[...bag,id]};
+}
+function drinkDreamElixir(record,id){
+ const index=record.bag.indexOf(id), attr=elixirItems[id]?.attr;
+ if(index<0||!attr)return null;
+ const usedElixirs=elixirLedger(record.usedElixirs);
+ usedElixirs[attr]++;
+ const bag=record.bag.slice();
+ bag.splice(index,1);
+ return {...record,bag,usedElixirs};
+}
+
+const dreamElixirLimit=50;
+function usedDreamElixirTotal(classId){return Object.values(characterElixirs(classId)).reduce((sum,n)=>sum+n,0);}
+function characterElixirs(classId){return elixirLedger((classId===save.classId?save.usedElixirs:save.characters?.[classId]?.usedElixirs));}
+function applyElixirTransaction(id,trade){
+ if(phase!=='camp')return false;
+ if(!trade&&usedDreamElixirTotal(save.classId)>=dreamElixirLimit)return false;
+ const record={bag:save.bag,usedElixirs:characterElixirs(save.classId)};
+ const next=trade?elixirExchange(record,id):drinkDreamElixir(record,id);
+ if(!next)return false;
+ save.bag=next.bag;
+ if(!trade)save.usedElixirs=next.usedElixirs;
+ log((trade?'已兌換':'已使用')+items[id].name+'。');
+ persist();
+ render();
+ return true;
+}
+function dreamElixirDrop(boss,rng=Math.random){
+ return rng()<(boss?.05:.0003)?drinkableElixirs[Math.floor(rng()*drinkableElixirs.length)]:null;
+}
+
+for(const [id,info] of Object.entries(elixirItems)){
+ items[id]={name:info.name,slot:'scroll',size:[1,1],value:0,iconUrl:'dream-island/'+info.image};
+}
 function restoreAncientItem(id){
  const [,key,role,skill,encodedAffixes,...rest]=id.split(':');
  const base=Object.hasOwn(ancientBases,key)?ancientBases[key]:null;
@@ -2895,6 +2976,13 @@ function restoreKnightItem(id) {
   }
   if(id.length>180)return false;
   if (Object.hasOwn(items,id)) return true;
+  const dreamTag=/^ds([0-4])[|](.+)$/.exec(id);
+  if(dreamTag){
+   const [,index,base]=dreamTag;
+   if(!restoreKnightItem(base)||items[base].dreamSet||!Object.hasOwn(slots,items[base].slot))return false;
+   items[id]={...items[base],dreamSet:dreamSetKeys[Number(index)]};
+   return true;
+  }
   if(id.startsWith('ancient:'))return restoreAncientItem(id);
   if(id.includes('@')){
     const [base,engraving,...rest]=id.split('@');
@@ -3492,13 +3580,15 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet) {
   const swordFamily=id=>['greatsword','relic'].includes(equipmentFamily(id));
   const dualSwordSpeed=knightOffhand&&swordFamily(gear.weapon)&&swordFamily(gear.offhand)?2:1;
   const bodyStrength=bodyStrengthPoints[equippedSkillStacks('bodyStrength',gear)];
+  const dreamSets=dreamSetCounts(gear),dreamGuard=dreamGuardRate(dreamSets.護衛);
+  const elixir=characterElixirs(classId);
   const allocatedStrength=stats.str??0;
   const str=(Math.min(allocatedStrength,36)+Math.floor(Math.max(0,allocatedStrength-36)*.45)
-    +equipped.reduce((sum,item)=>sum+(item.str??0),0)+(knightOffhand?.str??0)+bodyStrength)*(1+(collection?.strength??0));
-  const agi=((stats.agi??0)+(knightOffhand?.agi??0)+equipped.reduce((sum,item)=>sum+(item.agi??0),0))*(1+(collection?.dexterity??0));
+    +equipped.reduce((sum,item)=>sum+(item.str??0),0)+(knightOffhand?.str??0)+bodyStrength+(dreamSets.勇者>=4?10:0)+elixir.str)*(1+(collection?.strength??0));
+  const agi=((stats.agi??0)+(dreamSets.巡守>=4?10:0)+elixir.agi+(knightOffhand?.agi??0)+equipped.reduce((sum,item)=>sum+(item.agi??0),0))*(1+(collection?.dexterity??0));
   const projectile=weapon.range>1&&!weapon.reach;
   const rangedAttack=Math.min(agi,36)+Math.floor(Math.max(0,agi-36)*.45);
-  const int=((stats.int??0)+(knightOffhand?.int??0)+equipped.reduce((sum,item)=>sum+(item.int??0),0))*(1+(collection?.intelligence??0));
+  const int=((stats.int??0)+(dreamSets.祕法>=4?10:0)+elixir.int+(knightOffhand?.int??0)+equipped.reduce((sum,item)=>sum+(item.int??0),0))*(1+(collection?.intelligence??0));
   const bonus={attack:projectile?rangedAttack:str,armor:0,magicArmor:0,health:str*3,mana:int*4,spell:int*2,
     crit:agi*.006,dodge:agi*.0075,lifeOnKill:0,manaRegen:0};
   for (const item of equipped) {
@@ -3547,7 +3637,7 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet) {
   const [vigor,steel,impact,aid]=['royalVigor','royalSteel','royalImpact','royalAid'].map(royal);
   const vigorRate=[1,1.04,1.07,1.10][vigor],guardRate=[1,1.04,1.07,1.10][steel],impactRate=[1,1.03,1.06,1.09][impact];
   return {
-    ...bonus,...talented,classTalent,collection,bodyStrength,
+    ...bonus,...talented,classTalent,collection,bodyStrength,dreamSets,
     knightOffhandRange:knightOffhand?.range??0,
     knightOffhandDamageRate:dualSwordSpeed===2?1:.5,
     knightOffhandEvery:knightOffhand?(knightOffhand.attackEvery??2)/(1+(knightOffhand.attackSpeed??0)+talented.attackSpeed+(collection?.meleeHaste??0))/dualSwordSpeed:0,
@@ -3558,8 +3648,8 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet) {
     attack:bonus.attack*impactRate*(projectile?1:1+(classTalent.royalMelee??0)),
     royalVigor:vigorRate,royalGuard:guardRate,royalSteel:steel,royalImpact:impact,royalAid:aid,
     royalPrototype:isRoyal?{gear,attrs:stats}:null,
-    maxHp:Math.round(talented.maxHp*role.hp*(1+(classTalent.hp??0))*(1+(collection?.health??0))*(1+wolfBonus)*vigorRate*(1-equipped.reduce((sum,item)=>sum+(item.lootGreed??0),0)*.01)*100)/100,
-    maxMp:Math.round(talented.maxMp*(1+(classTalent.mana??0))*(1+(collection?.mana??0))*(1+wolfBonus)*vigorRate*100)/100,
+    maxHp:Math.round(talented.maxHp*role.hp*(1+(classTalent.hp??0))*(1+(collection?.health??0))*(1+wolfBonus)*vigorRate*(1-equipped.reduce((sum,item)=>sum+(item.lootGreed??0),0)*.01)*(1+dreamGuard)*100)/100,
+    maxMp:Math.round((talented.maxMp+dreamGuard*(rules.maxMp+(stats.int??0)*4))*(1+(classTalent.mana??0))*(1+(collection?.mana??0))*(1+wolfBonus)*vigorRate*100)/100,
     moveBonus:talented.moveBonus+(projectile?(classTalent.stride??0):0),
     range:weapon.range, windPushBonus:weapon.windPushBonus??0, lootGreed:equipped.reduce((sum,item)=>sum+(item.lootGreed??0),0), lootGreedPoints:equipped.reduce((sum,item)=>sum+(item.lootGreed??0),0)/2, summonPower:summonEquipment(gear).reduce((sum,item)=>sum+(item.summonPower??0),0), projectile, classId, damageManaDiscount:weapon.damageManaDiscount??0,
     enhancementSpellDamage:weapon.enhancementSpellDamage??0,
@@ -3569,8 +3659,8 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet) {
     offhandAttack:canDualWield(gear,classId,gear.offhand)?((items[gear.offhand].attack??0)+str)*role.melee*fireMultiplier:0,
     wolfInheritance,
     spiritRank:isElf?equippedSkillStacks('elfSpirit',gear):0,
-    spiritPrototype:isElf?{gear,attrs:stats}:null,
-    summonPrototype:isMage?{gear,attrs:stats}:null,
+    spiritPrototype:isElf?{gear,attrs:{...stats,cha:(stats.cha??0)+elixir.cha}}:null,
+    summonPrototype:isMage?{gear,attrs:{...stats,cha:(stats.cha??0)+elixir.cha}}:null,
     summonRank:isMage?equippedSkillStacks('summoning',gear):isRoyal&&equippedSkillStacks('royalRecruit',gear)>0?1:0,
     barrierRank:isMage?equippedSkillStacks('holyBarrier',gear):0,
     barrierPotency:isMage?potency('holyBarrier'):1,
@@ -3763,7 +3853,8 @@ function previewKillLoot(run,enemy,events){
     events.push({style:'loot',lootId:card.id,x:enemy.x,y:enemy.y,offset:14,duration:2});
   }
 }
-const islandAreas=[{"name":"巨大鱷魚區","map":["########~~~~~~~~~~~~~~~~","#.........~~~~~~~~~~~~~~","#..........~~~~~~~~~~~~~","#.......~..~~~~~~~~~~~~~","#.........~~~~~~~~~~~~~~","#..........~~~~~~~~~~~~~","#.............~~~~~~~~~~","#.....@.........~~~~~~~~","#................~~~~~~~","#................~~~~~~~","#...............~~~~~~~~","#.......#.........~~~~~~","#...#.....#....B..~~~~~~","#..............~~~~~~~~~","###############~~~~~~~~~"],"monsters":[{"name":"鱷魚","gfx":2355,"boss":false},{"name":"蜥蜴人","gfx":2350,"boss":false},{"name":"蛇女","gfx":2535,"boss":false},{"name":"巨大鱷魚","gfx":2355,"boss":true},{"name":"歐熊","gfx":2368,"boss":false},{"name":"食人妖精","gfx":2357,"boss":false},{"name":"食人妖精王","gfx":2358,"boss":false},{"name":"獨眼巨人","gfx":2361,"boss":false},{"name":"邪惡蜥蜴","gfx":2359,"boss":false}],"terrain":0,"backdrop":"island-media/shore-backdrop.png"},{"name":"巨大牛人區","map":["########################","###########............#","###########............#","###########.........B..#","###########............#","###########............#","#####..................#","###.........@..........#","####...................#","######.................#","#######...............##","#######.............####","#######...........######","########..........######","########################"],"monsters":[{"name":"鏈槌牛人","gfx":2364,"boss":false},{"name":"巨斧牛人","gfx":2365,"boss":false},{"name":"巨大牛人","gfx":2402,"boss":true},{"name":"狼人","gfx":2367,"boss":false},{"name":"萊肯","gfx":2366,"boss":false},{"name":"夏洛伯","gfx":2369,"boss":false},{"name":"楊果里恩","gfx":2370,"boss":false},{"name":"阿魯巴","gfx":2356,"boss":false},{"name":"多羅","gfx":2371,"boss":false}],"terrain":1,"backdrop":"island-media/rock-backdrop.png"},{"name":"巨大飛龍區","map":["########################","########################","######.................#","######.................#","##.....................#","#...................B..#","#......................#","#.........@............#","#......................#","#......................#","#..............#########","###.........############","#####......#############","######....##############","########################"],"monsters":[{"name":"格利芬","gfx":2353,"boss":false},{"name":"龍之谷飛龍","gfx":2362,"boss":false},{"name":"巨大飛龍","gfx":2362,"boss":true},{"name":"卡司特","gfx":2372,"boss":false},{"name":"卡司特王","gfx":2373,"boss":false},{"name":"亞力安","gfx":2360,"boss":false},{"name":"哈維","gfx":2363,"boss":false},{"name":"黑暗精靈","gfx":2435,"boss":false},{"name":"變形怪","gfx":2340,"boss":false}],"terrain":2,"backdrop":"island-media/valley-backdrop.png"}];
+const islandAreas=[{"name":"火區","map":["########################","######.................#","#####.....##..####.....#","#.##.......B........#..#","#......##...##.....##..#","#......#..####....##...#","###.##.....##.....##..##","#......#..##...........#","##...##....##..........#","#........#..@...#.....##","#.##.....##...........##","#.###..#..#............#","#.###..##.....#####....#","#............########..#","########################"],"monsters":[{"name":"火炎蛋","gfx":1820,"boss":false},{"name":"火蜥蜴","gfx":1666,"boss":false},{"name":"朱紅鬼火","gfx":2970,"boss":false},{"name":"大朱紅鬼火","gfx":2974,"boss":false},{"name":"火精靈王","gfx":2747,"boss":true}],"terrain":0,"backdrop":"dream-island/map303-fire.png","dreamIsland":true},{"name":"水區","map":["########################","#..................##..#","#.....##...............#","##...................###","#..........B.##........#","#............#.........#","#........#.......#.....#","#....##..##.....##.....#","#.............##.......#","###.........@.##.......#","#...........##.........#","#............#.........#","##...........##........#","#....##...##...........#","########################"],"monsters":[{"name":"冰人","gfx":2158,"boss":false},{"name":"冰石高崙","gfx":1525,"boss":false},{"name":"藍鬼火","gfx":2728,"boss":false},{"name":"大藍鬼火","gfx":2752,"boss":false},{"name":"水精靈王","gfx":2738,"boss":true}],"terrain":1,"backdrop":"dream-island/map303-water.png","dreamIsland":true},{"name":"風區","map":["########################","###................#####","#######............#####","#######...#..#..##....##","#####.##...B...........#","#####..#.........####..#","#####.##........###....#","#####..................#","#######.##...#..###....#","#######...##@...####...#","########............##.#","##########.##....###...#","##########....##.#######","#########....##....#####","########################"],"monsters":[{"name":"殺人蜂","gfx":2788,"boss":false},{"name":"閃電球","gfx":2727,"boss":false},{"name":"暴走兔","gfx":2734,"boss":false},{"name":"綠鬼火","gfx":2969,"boss":false},{"name":"大綠鬼火","gfx":2973,"boss":false},{"name":"風精靈王","gfx":2741,"boss":true}],"terrain":2,"backdrop":"dream-island/map303-wind.png","dreamIsland":true},{"name":"地區","map":["########################","#......................#","#..##...##...##.......##","#.....######B..........#","#.....######...........#","#.##############.......#","##################.....#","##################.....#","#################......#","#.##.##########.......##","#......####..##........#","#...........@..........#","#.................###..#","#.................###..#","########################"],"monsters":[{"name":"蘑菇","gfx":852,"boss":false},{"name":"鎧甲守護神","gfx":2771,"boss":false},{"name":"黃鬼火","gfx":2968,"boss":false},{"name":"大黃鬼火","gfx":2972,"boss":false},{"name":"地精靈王","gfx":2749,"boss":true}],"terrain":0,"backdrop":"dream-island/map303-earth.png","dreamIsland":true}];
+const forgottenIslandAreas=[{"name":"巨大鱷魚區","map":["########~~~~~~~~~~~~~~~~","#.........~~~~~~~~~~~~~~","#..........~~~~~~~~~~~~~","#.......~..~~~~~~~~~~~~~","#.........~~~~~~~~~~~~~~","#..........~~~~~~~~~~~~~","#.............~~~~~~~~~~","#.....@.........~~~~~~~~","#................~~~~~~~","#................~~~~~~~","#...............~~~~~~~~","#.......#.........~~~~~~","#...#.....#....B..~~~~~~","#..............~~~~~~~~~","###############~~~~~~~~~"],"monsters":[{"name":"鱷魚","gfx":2355,"boss":false},{"name":"蜥蜴人","gfx":2350,"boss":false},{"name":"蛇女","gfx":2535,"boss":false},{"name":"巨大鱷魚","gfx":2355,"boss":true},{"name":"歐熊","gfx":2368,"boss":false},{"name":"食人妖精","gfx":2357,"boss":false},{"name":"食人妖精王","gfx":2358,"boss":false},{"name":"獨眼巨人","gfx":2361,"boss":false},{"name":"邪惡蜥蜴","gfx":2359,"boss":false}],"terrain":0,"backdrop":"island-media/shore-backdrop.png"},{"name":"巨大牛人區","map":["########################","###########............#","###########............#","###########.........B..#","###########............#","###########............#","#####..................#","###.........@..........#","####...................#","######.................#","#######...............##","#######.............####","#######...........######","########..........######","########################"],"monsters":[{"name":"鏈槌牛人","gfx":2364,"boss":false},{"name":"巨斧牛人","gfx":2365,"boss":false},{"name":"巨大牛人","gfx":2402,"boss":true},{"name":"狼人","gfx":2367,"boss":false},{"name":"萊肯","gfx":2366,"boss":false},{"name":"夏洛伯","gfx":2369,"boss":false},{"name":"楊果里恩","gfx":2370,"boss":false},{"name":"阿魯巴","gfx":2356,"boss":false},{"name":"多羅","gfx":2371,"boss":false}],"terrain":1,"backdrop":"island-media/rock-backdrop.png"},{"name":"巨大飛龍區","map":["########################","########################","######.................#","######.................#","##.....................#","#...................B..#","#......................#","#.........@............#","#......................#","#......................#","#..............#########","###.........############","#####......#############","######....##############","########################"],"monsters":[{"name":"格利芬","gfx":2353,"boss":false},{"name":"龍之谷飛龍","gfx":2362,"boss":false},{"name":"巨大飛龍","gfx":2362,"boss":true},{"name":"卡司特","gfx":2372,"boss":false},{"name":"卡司特王","gfx":2373,"boss":false},{"name":"亞力安","gfx":2360,"boss":false},{"name":"哈維","gfx":2363,"boss":false},{"name":"黑暗精靈","gfx":2435,"boss":false},{"name":"變形怪","gfx":2340,"boss":false}],"terrain":2,"backdrop":"island-media/valley-backdrop.png"}];
 const islandWaveCounts=[10,10,10,10,10,10,10,10,10,11];
 const islandEliteCounts=[4,4,5,5,6,6,7,7,7,7];
 const islandInterval=Math.ceil(15000/rules.tickMs);
@@ -3806,14 +3897,16 @@ function prepareIsland(run,area){
   if(tile==='B')bossPoint={x,y};
  }
  run.island.bossPoint=bossPoint;
- run.stage={...source,name:'遺忘之島 · '+area.name};
+ run.stage={...source,name:(area.dreamIsland?'夢幻之島':'遺忘之島')+' · '+area.name};
  run.floor={...run.floor,name:area.name,spriteMap:null,mask:area.map.map(row=>row.replace(/[^#~]/g,'.').replaceAll('~','#')),enemies:Array(102)};
  run.enemies=[];
  run.pendingEnemies=[];
  startMageFloor(run);
  islandAdvance(run);
 }
-function islandAdvance(run){
+const dreamBalance={"火區":{"mobHp":1,"bossHp":1.45,"mobPhysical":1.12,"eliteMagic":1.48,"bossPhysical":1.75,"bossMagic":2.068},"水區":{"mobHp":1,"bossHp":1.45,"mobPhysical":1.03,"eliteMagic":1.75,"bossPhysical":1.5,"bossMagic":2.255},"風區":{"mobHp":1,"bossHp":1.4,"mobPhysical":1.12,"eliteMagic":1.58,"bossPhysical":1.68,"bossMagic":2.09},"地區":{"mobHp":1,"bossHp":1.55,"mobPhysical":1.3,"eliteMagic":1.45,"bossPhysical":1.95,"bossMagic":1.87}};
+const dreamSpiritMagic={"2738":{"projectile":2740,"impact":2739},"2741":{"impact":758},"2747":{"projectile":2748,"impact":2753},"2749":{"impact":2750}};
+function forgottenIslandAdvance(run){
  const island=run.island;
  if(island.wave===11||run.enemies.length&&(island.wave===10||run.tick<island.next))return false;
  const number=island.wave;
@@ -3864,6 +3957,60 @@ function islandAdvance(run){
  island.next=run.tick+islandInterval;
  return true;
 }
+function islandAdvance(run){
+ if(!run.island.area.dreamIsland)return forgottenIslandAdvance(run);
+ const island=run.island;
+ if(island.wave===11||run.enemies.length&&(island.wave===10||run.tick<island.next))return false;
+ const number=island.wave;
+ const boss=number===10;
+ const {area,reference}=island;
+ const dragon=area.name.includes('飛龍');
+ const bull=area.name.includes('牛人');
+ const crocodile=area.name.includes('鱷魚');
+ const count=boss?1:islandWaveCounts[number], elites=boss?0:islandEliteCounts[number];
+ const stepBand=number<3?0:number<7?1:2;
+ const occupied=new Set(run.enemies.map(positionKey));
+ const points=[...run.cells].map(cell=>{const [x,y]=cell.split(',').map(Number);return {x,y};})
+  .filter(point=>distance(run,point)>=4);
+ const free=point=>!occupied.has(positionKey(point))&&positionKey(point)!==positionKey(run)&&!(run.summons??[]).some(ally=>ally.hp>0&&positionKey(point)===positionKey(ally));
+ const spawn=points.filter(free);
+ if(spawn.length<count){
+  for(const cell of run.cells){
+   const [x,y]=cell.split(',').map(Number),point={x,y};
+   if(distance(run,point)<4&&free(point))spawn.push(point);
+  }
+ }
+ if(spawn.length<count)return false;
+ const eliteOnly=new Set([2974,2752,2973,2972,2771]);
+ const regular=area.monsters.filter(m=>!m.boss&&!eliteOnly.has(m.gfx));
+ const elitePool=area.monsters.filter(m=>!m.boss);
+ const candidates=Array.from({length:count},(_,index)=>index);
+ const eliteSlots=new Set();
+ for(let index=0;index<elites;index++)eliteSlots.add(candidates.splice(Math.floor(run.rng()*candidates.length),1)[0]);
+ let casterCount=0;
+ for(let index=0;index<count;index++){
+  const elite=eliteSlots.has(index);
+  const match=reference.filter(m=>m.elite===elite);
+  const source=(match.length?match:reference)[index%(match.length||reference.length)];
+  const role=boss?area.monsters.find(m=>m.boss):(elite?elitePool:regular)[Math.floor(run.rng()*(elite?elitePool:regular).length)];
+  const point=boss&&free(island.bossPoint)&&distance(run,island.bossPoint)>=4?island.bossPoint:spawn.splice(Math.floor(run.rng()*spawn.length),1)[0];
+  const bullBoss=bull&&boss;
+  const hp=Math.round((dreamBalance[area.name]?.[boss?'bossHp':'mobHp']??1)*source.maxHp*(boss?5:[1.10,1.20,1.30][stepBand])*(crocodile?(boss?1.30:1.25):1)*(bullBoss?(2.5):1));
+  const attack=source.attack*(boss?1.4:[1.05,1.10,1.15][stepBand]);
+  run.enemies.push({...source,...point,id:role.gfx===2535?"sourceMob81076":"islandMob"+role.gfx,name:role.name,boss,elite,visualScale:boss?1.15:1,magicAttack:false,islandArrow:role.gfx===2435,islandWave:number+1,maxHp:hp,hp,attack,
+   cadence:boss?(bull?6:4):source.cadence,
+   islandPhysical:bull?(boss?1.35:1.25):1,
+   islandBullBoss:bullBoss,
+   islandMagicResistance:dragon?(boss?.25:elite?.20:.10):0,
+   islandMagic:dragon?(boss?1.55:1.15):.75,islandDragon:boss&&dragon,
+   nextAttackTick:run.tick+2,dreamSpiritSpell:boss?dreamSpiritMagic[role.gfx]:null,hardCaster:boss?Boolean(dreamSpiritMagic[role.gfx]):role.gfx===2359||(elite&&role.gfx!==2435&&casterCount++<(dragon?3:2)),
+   hardProjectile:boss?(dreamSpiritMagic[role.gfx]?.projectile??dreamSpiritMagic[role.gfx]?.impact??1583):[1797,1799,1583,167][(number+index)%4],hardCastAt:run.tick+3+index*4,
+  });
+ }
+ island.wave++;
+ island.next=run.tick+islandInterval;
+ return true;
+}
 const islandAncientScroll='ancient-unsealing-scroll';
 const islandAncientPools=[
  [['leatherStr',.40],['plate',.35],['robe',.125],['robeCha',.125]],
@@ -3890,13 +4037,197 @@ function islandRelicRoll(area,kills,boss,rng){
  if(scroll)drops.push(islandAncientScroll);
  return drops;
 }
-function islandAwardRelics(run,enemy,events){
+const dreamDropRates={
+ mob:{equipment:.01,set:.05,label:'小怪'},
+ elite:{equipment:.02,set:.05,label:'菁英'},
+ boss:{equipment:.50,set:.20,label:'區王'},
+};
+const dreamSetEffects={
+ 勇者:['力量 +10','主手近戰普攻傷害 +10%','主手近戰普攻傷害 +15%。對同一目標第 4 次主手普攻追加該擊 35% 傷害，每 2 秒最多一次。'],
+ 巡守:['敏捷 +10','弓弩普攻傷害 +10%','弓弩普攻傷害 +15%。距離目標至少 3 格時合計 +25%。'],
+ '祕法':['智力 +10','直接攻擊法術傷害 +10%','直接攻擊法術傷害 +15%。每第 3 次攻擊施法當次合計 +27%。'],
+ 使魔:['魅力 +10','召喚物攻擊 +10%','召喚物攻擊 +15%、最大生命 +12%。'],
+ 護衛:['最大生命與基礎法力 +10%','最大生命與基礎法力 +15%','最大生命與基礎法力 +20%。低於 35% 生命時獲得 10% 最大生命護盾，冷卻 25 秒。'],
+};
+function dreamSetCounts(gear){
+  const counts=Object.fromEntries(dreamSetKeys.map(set=>[set,0]));
+  for(const item of summonEquipment(gear))if(item?.dreamSet)counts[item.dreamSet]++;
+  return counts;
+ }
+ function dreamSetRate(pieces){return pieces>=8?.15:pieces>=6?.10:0;}
+ function dreamGuardRate(pieces){return pieces>=8?.20:pieces>=6?.15:pieces>=4?.10:0;}
+ function dreamGuardHit(run,damage,events){
+  const shield=Math.min(run.dreamGuardShield??0,damage);
+  run.dreamGuardShield=(run.dreamGuardShield??0)-shield;
+  const remaining=damage-shield;
+  const nextHp=run.hp-remaining;
+  const threshold=.35*run.stats.maxHp;
+  if(run.stats.dreamSets?.護衛>=8&&nextHp>0&&nextHp<threshold&&run.hp>=threshold&&run.tick>=(run.dreamGuardReady??0)){
+   run.dreamGuardShield=.10*run.stats.maxHp;
+   run.dreamGuardReady=run.tick+Math.ceil(25000/rules.tickMs);
+   events.push({x:run.x,y:run.y,style:'ward',text:'護衛',color:'#a4cfff'});
+  }
+  return remaining;
+ }
+ function dreamMainAttack(run,enemy,attack,events,stats,multiplier){
+  const ranged=stats.projectile;
+  const pieces=stats.dreamSets?.[ranged?'巡守':'勇者']??0;
+  const rate=dreamSetRate(pieces)+(ranged&&pieces>=8&&distance(run,enemy)>=3?.10:0);
+  const first=events.length;
+  const result=hit(run,enemy,attack,events,ranged?'arrow':'sword',stats,0,true,true,multiplier*(1+rate));
+  if(ranged||pieces<8)return result;
+  run.dreamMeleeHits=run.dreamMeleeTarget===enemy?(run.dreamMeleeHits??0)+1:1;
+  run.dreamMeleeTarget=enemy;
+  if(run.dreamMeleeHits!==4)return result;
+  run.dreamMeleeHits=0;
+  if(enemy.hp<=0||run.tick<(run.dreamMeleeReady??0))return result;
+  const mainHit=events.slice(first).find(event=>event.target===enemy&&event.style==='sword');
+  const damage=Number(mainHit?.text);
+  if(!(damage>0))return result;
+  run.dreamMeleeReady=run.tick+Math.ceil(2000/rules.tickMs);
+  return damageFoe(run,enemy,damage*.35,events,'dreamMelee')||result;
+ }
+ function dreamSpellMultiplier(run){
+  const pieces=run.stats.dreamSets?.祕法??0;
+  if(pieces<8)return 1+dreamSetRate(pieces);
+  run.dreamSpellCount=(run.dreamSpellCount??0)+1;
+  return run.dreamSpellCount%3===0?1.27:1.15;
+ }
+ const dreamSetKeys=['勇者','巡守','祕法','使魔','護衛'];
+function dreamSetItemId(base,set){return 'ds'+dreamSetKeys.indexOf(set)+'|'+base;}
+function dreamSetDetails(set){
+ const details=element('details');
+ const count=dreamSetCounts(save.gear)[set];
+ const summary=element('summary','套裝詞條 · '+set+'（已穿 '+count+' 件）');
+ summary.style.color='#a8d68d';
+ details.append(summary);
+ for(const [i,effect] of dreamSetEffects[set].entries()){
+  const threshold=[4,6,8][i];
+  details.append(element('p',threshold+' 件 · '+effect+(count>=threshold?' · 已湊齊':'')));
+ }
+ return details;
+}
+const dreamRegionSets={
+ 火區:['勇者','祕法','護衛'],
+ 水區:['祕法','使魔','護衛'],
+ 風區:['巡守','祕法','使魔'],
+ 地區:['勇者','巡守','護衛'],
+};
+const dreamLootBand=hardEquipmentStageBand(routeStages.length-1);
+const dreamRegionalSpecs={
+ 火區:{id:'fire',prefix:'熾焰',stat:'attack',label:'基礎攻擊',families:['sabre','greatsword','spear','axe','dark-darkness-claw','dark-darkness-swords']},
+ 水區:{id:'water',prefix:'潮汐',stat:'spell',label:'基礎法術',families:['spellstaff','catalog-w281','charm','catalog-w274','wand','staff']},
+ 風區:{id:'wind',prefix:'疾風',stat:'attack',label:'基礎遠程武器攻擊',families:['bow','longbow','crossbow','catalog-w144','catalog-w145']},
+ 地區:{id:'earth',prefix:'磐石',stat:'armor',label:'基礎護甲',families:['mail','plate','gloves','boots','hood','catalog-magic-shield']},
+};
+function registerDreamBases(){
+ for(const [area,spec] of Object.entries(dreamRegionalSpecs)){
+  const pool=[];
+  for(const family of spec.families){
+   const baseId=[equipmentBaseId(family,4),family].find(id=>items[id]?.gearTier===4&&items[id][spec.stat]>0);
+   if(!baseId)continue;
+   const base=items[baseId];
+   if(spec.id==='wind'&&(base.range<=1||base.reach||!base.range))continue;
+   const id='dream-'+spec.id+'-'+baseId;
+   const before=base[spec.stat], after=Math.round(before*105)/100;
+   items[id]={...base,name:spec.prefix+'・'+base.name,[spec.stat]:after,
+     dreamBase:{area,stat:spec.stat,label:spec.label,before,after}};
+   pool.push(id);
+  }
+  if(!pool.length)throw Error('缺少夢幻島 IV 階底材 '+area);
+  spec.pool=pool;
+ }
+}
+let dreamLootJournal=[];
+function dreamPick(list,rng){return list[Math.floor(rng()*list.length)];}
+function dreamEquipment(area,kind,rng){
+ const odds=dreamDropRates[kind];
+ if(rng()>=odds.equipment)return null;
+ const stage=routeStages.at(-1);
+ const qualityRoll=rng();
+ const quality=qualityRoll<.20?'rare':qualityRoll<.66?'forged':
+   rollDropQuality({stage,stageIndex:routeStages.length-1,index:5,hardMode:true,rng});
+ const set=rng()<odds.set?dreamPick(dreamRegionSets[area.name],rng):null;
+ const base=dreamPick(dreamRegionalSpecs[area.name].pool,rng);
+ const rolled=rollSlotEquipment(base,quality==='common'?'forged':quality,13,rng,true,dreamLootBand);
+ return {id:rolled,set,kind,area:area.name};
+}
+function awardDreamEquipment(run,enemy,events){
+ const island=run.island;
+ island.equipmentRng??=random(run.seed^0x70fa841);
+ const drop=dreamEquipment(island.area,enemy.boss?'boss':enemy.elite?'elite':'mob',island.equipmentRng);
+ if(!drop)return;
+ const skillContext={...run,rng:island.equipmentRng};
+ const rolled=rollEquipmentSpell(drop.id,skillContext);
+ run.spellPity=skillContext.spellPity;
+ run.spellPityHits=skillContext.spellPityHits;
+ drop.id=drop.set?dreamSetItemId(rolled,drop.set):rolled;
+ if(!restoreKnightItem(drop.id))throw Error('無法讀取夢幻島裝備');
+ const carried=run.bag.length+(run.huntingPetBag?.length??0);
+ const placement=carried<warehouseSpace()&&expeditionLootPlacement(run,{id:drop.id});
+ if(placement){
+  run.bag.push({...placement,id:drop.id});
+  run.foundValue+=items[drop.id].value;
+ }
+ drop.packed=Boolean(placement);
+ dreamLootJournal.push(drop);
+ events.push({style:'loot',lootId:drop.id,x:enemy.x,y:enemy.y,duration:drop.set?2.6:1.8});
+ island.lastRelic=drop.id;
+}
+function openDreamLoot(entries){
+ document.getElementById('dream-loot-dialog')?.remove();
+ const dialog=element('dialog',null,'game-dialog');
+ dialog.id='dream-loot-dialog';
+ const header=element('div',null,'dialog-heading');
+ const close=element('button','×','ivory-action');
+ close.type='button';close.setAttribute('aria-label','關閉');
+ close.onclick=()=>dialog.close();
+ header.append(element('h2','本趟裝備掉落'),close);
+ const body=element('div',null,'dialog-body');
+ const note='裝備有空間時自動收進遠征背包。';
+ body.append(element('p',note));
+ if(!entries.length)body.append(element('p','目前沒有掉落裝備。','empty'));
+ for(const drop of entries){
+  const card=itemRow(drop.id,'dream-loot');
+  const info=card.querySelector('.item-info');
+  info.append(element('small',drop.area+' · '+dreamDropRates[drop.kind].label+(drop.packed?' · 已打包':' · 空間不足')));
+
+  body.append(card);
+ }
+ dialog.append(header,body);
+ document.body.append(dialog);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ dialog.showModal();
+}
+function forgottenIslandAwardRelics(run,enemy,events){
  const island=run.island;
  if(!island||island.rewardKill===run.floorKills)return;
  if(enemy.boss&&island.bossDefeated)return;
 
  island.rewardKill=run.floorKills;
  const reward=islandRelicRoll(island.area.terrain,run.floorKills,enemy.boss,island.relicRng);
+ if(enemy.boss){
+  island.bossDefeated=true;
+  if(reward.length)island.bossRelicUntil=performance.now()+1400;
+ }
+ for(const [index,id] of reward.entries()){
+  run.scrollBag.push({id});
+  events.push({style:'loot',lootId:id,x:enemy.x,y:enemy.y,offset:index*20,duration:3});
+  island.lastRelic=id;
+ }
+}
+function islandAwardRelics(run,enemy,events){
+ if(!run.island?.area.dreamIsland)return forgottenIslandAwardRelics(run,enemy,events);
+ const island=run.island;
+ if(!island||island.rewardKill===run.floorKills)return;
+ if(enemy.boss&&island.bossDefeated)return;
+
+ island.rewardKill=run.floorKills;
+ const reward=[];
+ awardDreamEquipment(run,enemy,events);
+ island.elixirRng??=random(run.seed^0x12a45b9);
+ const elixir=dreamElixirDrop(Boolean(enemy.boss),island.elixirRng);
+ if(elixir)reward.push(elixir);
  if(enemy.boss){
   island.bossDefeated=true;
   if(reward.length)island.bossRelicUntil=performance.now()+1400;
@@ -3948,8 +4279,8 @@ function summonCombatBonuses(run) {
   const collection=run.stats.collection??{};
   const formDamage=run.form?.stat==='召喚物攻擊傷害'?(run.form.power??0):0;
   return {
-    damage:1+formDamage+(collection.summonAttackBonus??0),
-    hp:1+(collection.summonHealth??0),
+    damage:(1+formDamage+(collection.summonAttackBonus??0))*(1+dreamSetRate(run.stats.dreamSets?.使魔)),
+    hp:(1+(collection.summonHealth??0))*(run.stats.dreamSets?.使魔>=8?1.12:1),
     haste:1+(collection.summonHaste??0),
   };
 }
@@ -4008,7 +4339,7 @@ function startRoyalFloor(run){
   const pet=summonBuild(gear,{...attrs,maxSummonThreshold:130},run.level??1,stats.summonRank);
   const scale=Math.max(.16,.10+.90*((run.level??1)-1)/99);
   const wolf=newSummons.find(row=>row[0]===130);
-  const base=summonBuild(gear,{...attrs,cha:130},run.level??1,stats.summonRank);
+  const base=summonBuild(gear,{...attrs,cha:130+characterElixirs('royal').cha},run.level??1,stats.summonRank);
   const ratio=1+(pet.cha-130)*.002/(1+130*.002+wornItems(gear).reduce((n,i)=>n+(i.summonPower??0),0));
   const baseAttack=base.attack*ratio*Math.max(1,.16/(.10+.90*((run.level??1)-1)/99));
   const summonBonus=summonCombatBonuses(run);
@@ -4260,7 +4591,7 @@ function hit(run, enemy, attack, events, style, weaponStats, flat=0, primary=tru
   return damageFoe(run,enemy,damage,events,style,crit,weaponStats);
 }
 function damageFoe(run,enemy,damage,events,style,crit=false,weaponStats,attacker=run) {
-  if(attacker===run&&run.classId==='darkelf'&&style!=='darkFuryProc')damage*=1+.10*darkEvadeDamageStacks(run);
+  if(attacker===run&&run.classId==='darkelf'&&style!=='darkFuryProc'&&style!=='dreamMelee')damage*=1+.10*darkEvadeDamageStacks(run);
 
 
   if(attacker===run&&run.royalImpact===3&&['sword','arrow'].includes(style)){
@@ -4585,7 +4916,7 @@ function step(run, gear, events) {
     const sweep=items[gear.weapon].reach?polearmTargets(run,enemy,range):[];
     const first=events.length;
     const basicDamageMultiplier=hardShieldThorns(stats,run.hardMode)?.85:1;
-    message=hit(run,enemy,projectile?rangedPower(run,enemy,stats):attack,events,projectile?'arrow':'sword',stats,0,true,true,basicDamageMultiplier);
+    message=dreamMainAttack(run,enemy,projectile?rangedPower(run,enemy,stats):attack,events,stats,basicDamageMultiplier);
     if(windKite&&events[first]?.crit&&enemy.hp>0)pushWindTarget(run,enemy);
     for(const [index,foe] of sweep.entries()){
       const first=events.length;
@@ -4767,7 +5098,7 @@ function step(run, gear, events) {
   }
   let distances;
   for (const enemy of run.enemies) {
-    if (run.tick<(enemy.stunnedUntil??0)) continue;
+    if(run.tick<Math.max(enemy.stunnedUntil??0,enemy.frozenUntil??0))continue;
     if(enemy.islandDragon)enemy.mirrorVisual=dragonMirrorState(enemy,run.tick);
     const magicAlly=(run.summons??[]).find(other=>other.hp>0&&distance(other,enemy)<=4&&lineClear(run,enemy,other));
     const hardCast=enemy.hardCaster&&run.tick>=enemy.hardCastAt&&run.tick>=run.hardMagicReady&&
@@ -4789,7 +5120,9 @@ function step(run, gear, events) {
       if ((!ally&&!canStrike()) || run.tick<(foe.nextAttackTick ?? 0)) continue;
       foe.nextAttackTick=run.tick+foe.cadence;
     }
-    const incomingAttack=foe.attack*(hardCast?1:foe.islandPhysical??1);
+     const adjust=dreamBalance[run.island?.area.name];
+ const rate=adjust?.[enemy.boss?(hardCast?'bossMagic':'bossPhysical'):(hardCast?'eliteMagic':'mobPhysical')]??1;
+ const incomingAttack=foe.attack*(hardCast?1:foe.islandPhysical??1)*rate;
     if(ally){
       const guard=hardCast||foe.magicAttack?ally.magicArmor:ally.armor;
       const hit=Math.max(1,Math.round(incomingAttack-Math.min(guard,incomingAttack*.83)));
@@ -4797,7 +5130,7 @@ function step(run, gear, events) {
       if(absorb)ally.royalShield-=absorb;
       const damage=hit-absorb;
       ally.hp=Math.max(0,ally.hp-damage);
-      events.push({x:ally.x,y:ally.y,fromX:foe.x,fromY:foe.y,source:foe,target:ally,style:'enemy',enemyArrow:foe.islandArrow,magicImpact:!!foe.magicAttack,text:damage?'−'+Math.max(1,Math.round(damage)):'抵擋',color:foe.magicAttack?'#d2b4ff':damage?'#f39185':'#a0caef'});
+      events.push({x:ally.x,y:ally.y,fromX:foe.x,fromY:foe.y,source:enemy,target:ally,style:'enemy',enemyArrow:foe.islandArrow&&!hardCast,hardSpell:hardCast,hardProjectile:hardCast?enemy.hardProjectile:null,magicImpact:!!foe.magicAttack,text:damage?'−'+Math.max(1,Math.round(damage)):'抵擋',color:foe.magicAttack?'#d2b4ff':damage?'#f39185':'#a0caef'});
       continue;
     }
 
@@ -4832,7 +5165,7 @@ function step(run, gear, events) {
     run.shield-=blocked;
     const ward=Math.min(run.holyBarrier??0,afterRoyalShield-blocked);
     if(ward)run.holyBarrier-=ward;
-    const damage=afterRoyalShield-blocked-ward;
+    const damage=dreamGuardHit(run,afterRoyalShield-blocked-ward,events);
     run.hp=Math.max(0,run.hp-damage);
     events.push({ x:run.x,y:run.y,fromX:foe.x,fromY:foe.y,source:enemy,target:run,style:'enemy',enemyArrow:enemy.islandArrow&&!hardCast,hardSpell:hardCast,hardProjectile:hardCast?enemy.hardProjectile:null,magicImpact:!!foe.magicAttack,text:damage ? `−${Math.round(damage)}` : '抵擋',color:foe.magicAttack ? '#d2b4ff' : damage ? '#f39185' : '#a0caef' });
     const talentReflection=talentAfterHurt(run,damage,previousShield>0&&run.shield===0,previousHp);
@@ -4859,7 +5192,8 @@ function castCommonSpell(run,gear,events,id,ability,strength,potency,mana,attack
     const {spell,directSpell,maxHp,enhancementSpellDamage,classTalent}=run.stats ?? characterStats(gear);
     const pattern=targets.length>1?classTalent?.area:classTalent?.single;
     const formPower=run.form?.stat==='直接法術傷害'?run.form.power:0;
-    const power=(ability.damage+(directSpell??spell))*(1+formPower+(run.stats?.collection?.spellDamage??0))*(ability.scale==null?strength:ability.scale*potency)*attackBoost*(id==='fireball' ? .94 : 1)*
+    const setMultiplier=dreamSpellMultiplier(run);
+    const power=setMultiplier*(ability.damage+(directSpell??spell))*(1+formPower+(run.stats?.collection?.spellDamage??0))*(ability.scale==null?strength:ability.scale*potency)*attackBoost*(id==='fireball' ? .94 : 1)*
       (1+(classTalent?.spell??0)+(pattern??0));
     let previous=run;
     for(const [index,foe] of targets.entries()){
@@ -4868,13 +5202,14 @@ function castCommonSpell(run,gear,events,id,ability,strength,potency,mana,attack
       const firstZones=run.hardMode&&run.stageIndex<2&&run.index>=4;
       const fireResistance=firstZones&&id==='fireball'&&targets.length>1?(run.index===5?.26:.45):1;
       const spellResistance=firstZones?(run.index===5?.60:.80):1;
-      message=hit(run,foe,power*fireResistance*spellResistance*(1-(foe.islandMagicResistance??0))*(ability.chain?.[index]??1),events,ability.chain?'lightningChain':'arrow',undefined,index===0?enhancementSpellDamage??0:0)||message;
+      message=hit(run,foe,power*fireResistance*spellResistance*(1-(foe.islandMagicResistance??0))*(ability.chain?.[index]??1),events,ability.chain?'lightningChain':'arrow',undefined,index===0?(enhancementSpellDamage??0)*setMultiplier:0)||message;
       events[first].fromX=previous.x;
       events[first].fromY=previous.y;
       if(ability.chain)events[first].jump=index;
       previous=foe;
       islandDragonDamage(run,foe,before,events);
       if(ability.effectColor)events[first].spellColor=ability.effectColor;
+      if(id==='blizzard')tryBlizzardFreeze(run,foe,ability,events);
       if(id==='vampiricTouch'){
         const stolen=Math.min(before,before-foe.hp)*[0,.32,.43,.52][stacks]*(castId===id?1:potency);
         const recovery=firstZones?(run.index===5?.18:.42):1;
@@ -4896,6 +5231,13 @@ function castCommonSpell(run,gear,events,id,ability,strength,potency,mana,attack
   run.mp-=mana;
   run.cooldowns[castId]=ability.delay;
   return message;
+}
+function tryBlizzardFreeze(run,foe,ability,events){
+ if(!ability.freeze||foe.boss||foe.hp<=0||run.tick<(foe.blizzardImmuneUntil??0))return;
+ if(run.rng()>=(foe.elite?.10:.15))return;
+ foe.frozenUntil=run.tick+(foe.elite?3:4);
+ foe.blizzardImmuneUntil=run.tick+10;
+ events.push({style:'blizzardIce',x:foe.x,y:foe.y,fromX:foe.x,fromY:foe.y,target:foe,duration:foe.elite?1.26:1.68});
 }
 function spellTargets(run,ability,automatic) {
   if(ability.chain){
@@ -5105,6 +5447,14 @@ function cast(run, gear, events, id, automatic = false, sacrifice = false) {
       talentAfterSpell(run,discount,{shield:id==='protection',attackBoost:attackBoost>1&&ability.type==='commonAttack'});
       if(!sacrifice)gainMastery(run,id,12+ability.mana);
       markCast(firstEvent);
+      if(id==='blizzard'){
+       events.push({style:'blizzardStorm',x:run.x,y:run.y,fromX:run.x,fromY:run.y,radius:ability.radius,duration:2.9});
+       if(soundLevel()){
+        const sound=new Audio(blizzardVisualRoot+'blizzard.wav');
+        sound.volume=Math.min(1,soundLevel()*.55);
+        void sound.play().catch(()=>{});
+       }
+      }
     }
     return message;
   }
@@ -5978,7 +6328,7 @@ function paintIslandTileLayer(ctx,tiles,seed,base){
     }
   }
 }
-const islandBackdrops=new Map(islandAreas.filter(area=>area.backdrop)
+const islandBackdrops=new Map([...islandAreas,...forgottenIslandAreas].filter(area=>area.backdrop)
   .map(area=>[area.name,routeImage('island-backdrop:'+area.name,area.backdrop)]));
 function paintIslandTerrain(ctx,area){
   const backdrop=islandBackdrops.get(area.name);
@@ -6394,7 +6744,21 @@ class PixelWorld {
   effect(event, time) {
     const { ctx } = this;
     const age = time-event.at-(this.reduceMotion?0:(event.jump??0)*.075);
-    if (age<0) return;
+    if(age<0)return;
+    if(event.style==='blizzardStorm'||event.style==='blizzardIce'){
+      const x=event.x*16+8,y=event.y*16+4;
+      if(event.style==='blizzardIce'){
+        const frame=blizzardIce[Math.floor(age*9)%blizzardIce.length];
+        if(frame.naturalWidth&&age<event.duration)ctx.drawImage(frame,x-16,y-32,32,36);
+      }else if(blizzardSheet.naturalWidth&&age<2.875){
+        const frame=Math.floor(age*8), size=32+event.radius*14;
+        ctx.save();
+        ctx.globalCompositeOperation='screen';
+        ctx.drawImage(blizzardSheet,(frame%8)*264,Math.floor(frame/8)*240,264,240,x-size/2,y-size/2,size,size);
+        ctx.restore();
+      }
+      return;
+    }
     const delay = this.flight(event);
     const x = event.x*16+8, y = event.y*16+4;
     const startX = event.fromX*16+8, startY = event.fromY*16+4;
@@ -6549,6 +6913,25 @@ class PixelWorld {
     actors.sort((a,b) => a.y-b.y);
     for (const event of events) {
       if(event.style==='loot')continue;
+      else if(event.hardSpell&&event.source?.dreamSpiritSpell){
+        const {projectile,impact}=event.source.dreamSpiritSpell;
+        const flight=projectile?this.flight(event):0;
+        const age=time-event.at;
+        const progress=age>=flight?1:Math.max(0,age/flight);
+        const id=age<flight?projectile:event.style==='dodge'?null:impact;
+        if(id){
+          const key='islandMob'+id, art=window.dreamIslandArt?.mobs[key];
+          const x=(event.fromX+(event.x-event.fromX)*progress)*16+8;
+          const y=(event.fromY+(event.y-event.fromY)*progress)*16+12;
+          const heading=this.heading(event.x-event.fromX,event.y-event.fromY)??0;
+          const frame=Math.floor(Math.max(0,age-(age<flight?0:flight))*12);
+          if(art&&frame<(art.directions[heading]?.attack?.length??0)){
+            ctx.save();ctx.globalCompositeOperation='screen';
+            drawOriginalSprite(ctx,{...art,scale:.65},key,x,y,{action:'attack',heading,frame});
+            ctx.restore();
+          }
+        }
+      }
       else if(event.style==='castPose'||event.style==='volleyPose'||event.hardProjectile){
         const age=time-event.at;
         const targets=event.magic381Targets??[];
@@ -6842,6 +7225,8 @@ function load(record, fallback = structuredClone(initial)) {
         transferStones:whole(record.transferStones),
         skillStones:restoreSkillStones(record.skillStones),
         memoryCandles:whole(record.memoryCandles),
+        forgottenBossCleared:typeof record.forgottenBossCleared==='boolean'?record.forgottenBossCleared:sharedMapProgress(record).hardStageCleared>=routeStages.length,
+        usedElixirs:elixirLedger(record.usedElixirs),
         musicVolume:volumeValue(record.musicVolume,(record.backgroundMusic??record.villageMusic)===false?0:.35),
         soundVolume:volumeValue(record.soundVolume,record.combatSound===false?0:1),
         cardbook:loadCardbook(record.cardbook),
@@ -6861,6 +7246,7 @@ function decodeStoredProgress(text){
   if(text===null)return null;
   try{return load(JSON.parse(text)??{},null);}catch{return null;}
 }
+registerDreamBases();
 const primarySave=readStoredSave(key);
 let persistedText=primarySave.text;
 const decodedPrimary=decodeStoredProgress(persistedText);
@@ -6910,11 +7296,13 @@ function writeProgress(record,{replace=false}={}){
   return true;
 }
 const save = existingCharacter ?? structuredClone(initial);
+if(!existingCharacter)save.forgottenBossCleared=false;
+save.usedElixirs??=elixirLedger();
 save.autoCastRules??={};
 save.expeditionPotionChoices??=normalizePotionChoices();
 save.cardbook??=loadCardbook();
 let creatingCharacter=!existingCharacter;
-const characterFields=['gear','level','xp','points','attrs','talents','talentResets','attributeResets',
+const characterFields=['gear','level','xp','points','attrs','usedElixirs','talents','talentResets','attributeResets',
   'stageCleared','hardStageCleared','mastery','autoSpells','autoCastRules','sacrificeAuto','equippedSacrifice','contract','contractReady','contractBoard','skillCommission','lightArrowTransferred','spellPity','spellPityHits'];
 function restartCharacter(restore) {
   const classId=save.classId;
@@ -7079,13 +7467,16 @@ function buyMemoryCandle(){
 }
 function useMemoryCandle(){
   const points=assignedPoints();
-  if(phase!=='camp'||!whole(save.memoryCandles)||!points)return 0;
-  if(!confirm(`使用回憶蠟燭，返還 ${points} 點人物屬性？`))return 0;
+  const refund=Object.values(characterElixirs(save.classId)).reduce((sum,n)=>sum+n,0);
+  if(phase!=='camp'||!whole(save.memoryCandles)||!(points||refund))return null;
+  if(!confirm(`使用回憶蠟燭，返還 ${points} 點人物屬性與 ${refund} 瓶純白的萬能藥？`))return 0;
   save.memoryCandles--;
   save.attributeResets++;
   save.points+=points;
   for(const attr of Object.keys(attributes))save.attrs[attr]=0;
-  return points;
+  save.usedElixirs=elixirLedger();
+  save.bag.push(...Array(refund).fill(whiteElixir));
+  return {points,refund};
 }
 const warehouseCapacity = () => rules.warehouseBase + save.warehouseLevel * rules.warehouseStep;
 const warehouseCount = () => save.bag.filter(id=>items[id].slot!=='scroll').length;
@@ -7630,6 +8021,11 @@ function itemRow(id, kind, index) {
     info.append(badge);
     if(item.ancient)info.append(element('small','固定技能 · 三階 · 占一格'));
   }
+  if(item.dreamBase){
+    const {area,label,before,after}=item.dreamBase;
+    info.append(element('small',area+'專屬 · '+label+' +5%（'+before+' → '+after+'）','hard-base-roll'));
+  }
+  if(item.dreamSet)info.append(dreamSetDetails(item.dreamSet));
   row.append(loot?lootRotationIcon(item,rotation,'item-icon'):gearIcon(item),info);
   if (kind === 'pending') {
     row.dataset.action='select-pending:'+index;
@@ -7804,7 +8200,9 @@ function updateMeters() {
     const dual=save.classId==='knight'&&canDualWield(save.gear,save.classId,save.gear.offhand)?items[save.gear.offhand]:null;
     const elfOffhand=id==='cha'&&save.classId==='elf'&&canDualWield(save.gear,'elf',save.gear.offhand)?items[save.gear.offhand]:null;
     const equipmentPoints=equipped.reduce((sum,item)=>sum+(item[id]??0),0)+(dual?.[id]??0)+(elfOffhand?.cha??0)+(id==='str'?stats.bodyStrength??0:0);
-    byId('doll-'+id).textContent=Math.round((save.attrs[id]??0)+equipmentPoints);
+    const set={str:'勇者',agi:'巡守',int:'祕法',cha:'使魔'}[id];
+    const setPoints=stats.dreamSets?.[set]>=4?10:0;
+    byId('doll-'+id).textContent=Math.round((save.attrs[id]??0)+equipmentPoints+setPoints+characterElixirs(save.classId)[id]);
   }
   if (phase === 'combat') {
     const busy=Boolean(run.lootRevealUntil);
@@ -7987,6 +8385,16 @@ function canInlaySkill(item,skill){
   return canEngraveSkill(item,skill,save.classId);
 }
 function stoneArt(skill,quality){
+  if(skill==='blizzard'){
+    const crystal=element('span',null,'skill-stone-art blizzard-stone quality-'+quality);
+    crystal.setAttribute('role','img');
+    crystal.setAttribute('aria-label',rarities[quality].name+' 冰雪暴技能石');
+    const ice=element('img');
+    ice.src=blizzardVisualRoot+'176_0.png';
+    ice.alt='';
+    crystal.append(ice);
+    return crystal;
+  }
   const icon=element('img');
   icon.className='skill-stone-art';
   icon.src=skill==='elfSpirit'?"summon-art/技能圖/技能石/PNG/elfSpirit-"+quality+'.png':'skill-stones/'+skill+'-'+quality+'.png'+(abilities[skill]?.darkOnly?'?v=classic-crystal':'');
@@ -8568,6 +8976,7 @@ lineageSkillIcons.darkBreak="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAA
 lineageSkillIcons.darkBurn="data:image/png;base64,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";
 lineageSkillIcons.darkFury="data:image/png;base64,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";
 lineageSkillIcons.darkFang="data:image/png;base64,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";
+lineageSkillIcons.blizzard=blizzardVisualRoot+'176_0.png';
 lineageSkillIcons.bodyStrength='skill-stones/bodyStrength-icon.png';
 lineageSkillIcons.soulExchange='skill-stones/soulExchange-icon.png';
 lineageSkillIcons['召喚屬性精靈']="summon-art/技能圖/elfSpirit.png";
@@ -9253,7 +9662,15 @@ function renderShop() {
   buyCandle.disabled=!inVillage||save.gold<memoryCandle.price;
   buyCandle.setAttribute('aria-label','購買回憶蠟燭，1,000 金幣');
   consumables.append(shopRow(memoryCandle.name,'重置人物屬性點 · 持有 '+whole(save.memoryCandles),memoryCandle.price,buyCandle,gearIcon(memoryCandle,'shop-icon')));
-  shop.replaceChildren(summary,scrolls,consumables,transferStock,upgrades);
+  const elixirTrade=element('section',null,'shop-section');
+  elixirTrade.append(element('h3','萬能藥兌換'));
+  const whiteCount=save.bag.filter(id=>id===whiteElixir).length;
+  for(const id of drinkableElixirs){
+   const trade=button('兌換','dream-trade:'+id);
+   trade.disabled=!inVillage||whiteCount<3;
+   elixirTrade.append(shopRow(items[id].name,'純白萬能藥 3 瓶 · 持有 '+whiteCount,undefined,trade,gearIcon(items[id],'shop-icon')));
+  }
+  shop.replaceChildren(summary,scrolls,consumables,elixirTrade,transferStock,upgrades);
 
   function shopRow(name,hint,price,action,icon) {
     const row=element('div',null,'shop-row');
@@ -9316,12 +9733,28 @@ function renderSupplyBag() {
     pouch.append(row);
   }
 
+  const dreamItems=element('section',null,'supply-section');
+ dreamItems.append(element('h3','萬能藥 · 已使用 '+usedDreamElixirTotal(save.classId)+'／'+dreamElixirLimit));
+ for(const id of Object.keys(elixirItems)){
+  const row=element('div',null,'supply-row');
+  const count=stored.get(id)??0;
+  row.append(gearIcon(items[id]),element('span',items[id].name),element('strong','×'+count));
+  if(id!==whiteElixir){
+   const use=button('使用','dream-drink:'+id);
+   const capped=usedDreamElixirTotal(save.classId)>=dreamElixirLimit;
+   use.disabled=!count||phase!=='camp'||capped;
+   if(capped)use.textContent='已達上限';
+   row.append(use);
+  }
+  dreamItems.append(row);
+ }
+ list.append(dreamItems);
   const candles=element('section',null,'supply-section');
   candles.append(element('h3','消耗品'));
   const candleRow=element('div',null,'supply-row');
   const useCandle=button('使用','use-memory-candle',true);
   const candleCount=whole(save.memoryCandles);
-  useCandle.disabled=phase!=='camp'||!candleCount||!assignedPoints();
+  useCandle.disabled=phase!=='camp'||!candleCount||!(assignedPoints()||Object.values(characterElixirs(save.classId)).some(Boolean));
   useCandle.setAttribute('aria-label','使用回憶蠟燭，重置人物屬性點');
   candleRow.append(gearIcon(memoryCandle),element('span',memoryCandle.name),element('strong','×'+candleCount),useCandle);
   candles.append(candleRow);
@@ -9634,7 +10067,7 @@ function renderRoutes() {
   }));
   const route=byId('expedition-route');
   const prerequisites=hard&&!normalCampaignCleared(save.stageCleared);
-  for(const id of ['preview-expedition-form','expedition-potions'])byId(id).hidden=prerequisites;
+  for(const id of ['expedition-potions'])byId(id).hidden=prerequisites;
   if(prerequisites){
     route.replaceChildren(element('p','打通一般模式後開放。','route-card'));
     return;
@@ -9825,7 +10258,7 @@ function renderLootLayout(panel,interactive,scrollTop) {
 function render() {
   const hasMageSummon=save.classId==='mage'&&equippedSkillStacks('summoning',save.gear)>0;
   const hasElfSummon=save.classId==='elf'&&equippedSkillStacks('elfSpirit',save.gear)>0;
-  const build=summonBuild(save.gear,save.attrs,save.level,1);
+  const build=summonBuild(save.gear,{...save.attrs,cha:(save.attrs.cha??0)+characterElixirs(save.classId).cha},save.level,1);
   const power=summonEquipment(save.gear).reduce((sum,item)=>sum+(item.summonPower??0),0);
   const capacity=save.classId==='royal'?'傭兵上限 '+royalSlots(save.gear)
     : hasElfSummon||hasMageSummon&&build.threshold===190?'攻擊目標 '+build.count
@@ -9989,6 +10422,7 @@ function render() {
   }
   const controls=byId('controls');
   controls.replaceChildren(element('p',detail),actions);
+  if(run?.island?.area.dreamIsland&&['combat','result','rescue'].includes(phase))controls.append(button('查看掉裝','dream-equipment-log'));
   if(phase==='combat'&&run.island)controls.append(button('帶戰利品撤離','island-extract'));
   updateMeters();
   sizeWorldCanvas(combat);
@@ -10058,7 +10492,7 @@ function settleExpedition(run,death,rescued) {
     : `帶回 ${count} 件裝備，可回村出售。` };
   if (scrolls.length) {
     save.bag.push(...scrolls.map(({id})=>id));
-    const relics=scrolls.filter(({id})=>items[id].ancientSeal||items[id].ancientMaterial);
+    const relics=scrolls.filter(({id})=>items[id].ancientSeal||items[id].ancientMaterial||Object.hasOwn(elixirItems,id));
     if(scrolls.length>relics.length)result.detail+=' 帶回 '+(scrolls.length-relics.length)+' 張強化卷軸。';
     if(relics.length)result.detail+=' 帶回 '+relics.map(({id})=>items[id].name).join('、')+'。';
   }
@@ -10087,7 +10521,10 @@ function settleExpedition(run,death,rescued) {
     result.detail+=' 村莊出現'+portalTier(save.greenPortal).name+'。';
   }
   if(run.greenPortal&&!death&&run.cleared===run.stage.floors.length)result.title=portalTier(run.greenPortal).badge+'挑戰完成';
-  if(run.island?.bossDefeated&&!death)result.title='討伐完成';
+  if(run.island?.bossDefeated&&!death){
+    result.title='討伐完成';
+    if(!run.island.area.dreamIsland)save.forgottenBossCleared=true;
+  }
   if(run.hardMode)result.title=run.stage.name+' · '+result.title;
   if(recordHardStageClear(save,run,death)){
     const next=routeStages[save.hardStageCleared];
@@ -10237,9 +10674,9 @@ function markEvents(start) {
     const sound=tombSoundSet(event.source);
     if(!sound||attackers.has(event.source))continue;
     attackers.add(event.source);
-    event.tombAlt=Boolean(event.magicImpact&&sound.alternate);
+    event.tombAlt=Boolean((event.magicImpact||event.hardSpell)&&(sound.alternate||sound.cast));
     if(event.style==='dodge') events.push({...event,style:'enemy',tombPoseOnly:true,text:''});
-    playTombSound(event.tombAlt?sound.alternate:sound.attack,0,.50);
+    playTombSound(event.tombAlt?(sound.alternate??sound.cast):sound.attack,0,.50);
   }
   for(const event of attacks){
     const sound=tombSoundSet(event.target);
@@ -10467,6 +10904,7 @@ document.addEventListener('click', event => {
   const control = event.target.closest('button');
   if (!control || control.disabled) return;
   const [action, index, row] = (control.dataset.action ?? '').split(':');
+  if(action==='dream-equipment-log'){openDreamLoot(dreamLootJournal);return;}
   if(action==='island-extract'&&phase==='combat'&&run?.island){finish(false);return;}
   if (action==='open-supply') {
     renderSupplyBag();
@@ -10622,10 +11060,12 @@ document.addEventListener('click', event => {
       log('回憶蠟燭已放入背包。');
       persist();
       render();
+    } else if(action==='dream-drink'||action==='dream-trade'){
+      applyElixirTransaction(index,action==='dream-trade');
     } else if (action==='use-memory-candle') {
-      const points=useMemoryCandle();
-      if(!points)return;
-      log('已使用回憶蠟燭，返還 '+points+' 點屬性點。');
+      const reset=useMemoryCandle();
+      if(!reset)return;
+      log('已使用回憶蠟燭，返還 '+reset.points+' 點屬性點與 '+reset.refund+' 瓶純白的萬能藥。');
       persist();
       render();
     } else if (action==='discard-scroll') {
@@ -10800,6 +11240,7 @@ function loadTombCombat(){
   document.head.append(script);
 }
 function startLocalExpedition(stageIndex,portal=false,hardMode=false,autoSix=false,batchTarget=0,batchRuns=[],islandArea=null){
+  if(islandArea?.dreamIsland&&!dreamIslandUnlocked())return false;
   if((batchRuns.length?phase!=='cleared':phase!=='camp')||(hardMode&&!hardModeUnlocked(stageIndex,save.stageCleared,save.hardStageCleared))||(islandArea&&save.hardStageCleared<routeStages.length))return;
       const normalStage=routeStages[stageIndex];
       const prefix=[hardMode?'困難':'',portal?portalTier(portal).badge:''].filter(Boolean);
@@ -10844,6 +11285,7 @@ function startLocalExpedition(stageIndex,portal=false,hardMode=false,autoSix=fal
       if(islandArea){
         run.rangedSpiritFix=true;run.pantherFirst=true;
         run.scrollBag=[];
+        run.hp=run.stats.maxHp;
         prepareIsland(run,islandArea);
         phase='combat';
         events=[];
@@ -10857,6 +11299,21 @@ function departGreenPortal(){
   if(!portal){render();return;}
   startLocalExpedition(portal.stageIndex,portal,portal.hardMode);
 }
+let dreamCombatArt;
+function loadDreamCombatArt(){
+  if(dreamCombatArt)return dreamCombatArt;
+  dreamCombatArt=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='dream-island/combat.js';
+    script.onload=()=>resolve();
+    script.onerror=()=>{script.remove();reject(new Error('無法載入夢幻之島怪物素材'));};
+    document.head.append(script);
+  }).catch(error=>{dreamCombatArt=null;throw error;});
+  return dreamCombatArt;
+}
+function dreamIslandUnlocked(){
+  return save.hardStageCleared>=routeStages.length&&save.forgottenBossCleared===true;
+}
 function openExpedition() {
   if (phase!=='camp') return;
   if(routeStages.some((stage,index)=>index<=save.stageCleared&&stage.floors[0]?.spriteMap?.startsWith('route-tomb-')))loadTombCombat();
@@ -10864,14 +11321,14 @@ function openExpedition() {
   if(!dialog.open){
     prepareCombatAudio();
     renderRoutes();
-    byId('preview-expedition-form').open=false;
     byId('expedition-potions').open=false;
     byId('island-entry')?.remove();
+    byId('dream-island-entry')?.remove();
     if(save.hardStageCleared>=routeStages.length){
       const entry=element('details',null,'preview-form-picker');
       entry.id='island-entry';
       const options=element('div',null,'island-entry-options');
-      for(const area of islandAreas){
+      for(const area of forgottenIslandAreas){
         const control=button(area.name,'');
         control.onclick=()=>startLocalExpedition(routeStages.length-1,false,true,false,0,[],area);
         options.append(control);
@@ -10879,6 +11336,34 @@ function openExpedition() {
       entry.append(element('summary','遺忘之島'),options);
       byId('expedition-route').before(entry);
     }
+    const entry=element('details',null,'preview-form-picker');
+    entry.id='dream-island-entry';
+    entry.append(element('summary','夢幻之島'));
+    const options=element('div',null,'island-entry-options');
+    for(const area of islandAreas){
+      const control=button(area.name,'');
+      control.disabled=!dreamIslandUnlocked();
+      control.onclick=async()=>{
+        for(const button of options.querySelectorAll('button'))button.disabled=true;
+        control.textContent='載入中…';
+        try{
+          await loadDreamCombatArt();
+          if(!dialog.open||phase!=='camp')return;
+          dreamLootJournal=[];
+          startLocalExpedition(routeStages.length-1,false,true,false,0,[],area);
+        }catch{
+          control.textContent='重試 '+area.name;
+          return;
+        }finally{
+          for(const button of options.querySelectorAll('button'))button.disabled=!dreamIslandUnlocked();
+          if(control.textContent==='載入中…')control.textContent=area.name;
+        }
+      };
+      options.append(control);
+    }
+    entry.append(options);
+    if(!dreamIslandUnlocked())entry.append(element('p','通過困難最後一張地圖，並擊敗遺忘之島任一區王後開放。'));
+    byId('expedition-route').before(entry);
   }
   openDrawer(dialog.id,canvas);
 }
@@ -11525,7 +12010,7 @@ function setupCardbookPreview(){
  const formByName=new Map(formCards.map(card=>[card.dataset.previewCard,card]));
  const {selected:selectedByClass,inventory,forgeMisses}=save.cardbook;
  const selectedForm=()=>inventory[selectedByClass[save.classId]]?selectedByClass[save.classId]:'';
- const detail=byId('preview-card-detail'),picker=byId('preview-expedition-form');
+ const detail=byId('preview-card-detail');
  let inspected='';
  const formButton=(label,handle)=>{
   const button=element('button',label);
@@ -11553,16 +12038,11 @@ function setupCardbookPreview(){
    const [stat,,power]=formEffect(card);
    return {name:card.dataset.previewCard,stat,power};
   };
- function formSummary(name){
-  const card=formByName.get(name);
-  return card?name+' · '+(formEffect(card)[1]||formEffect(card)[0]):'不變身';
- }
  function chooseForm(name){
   const card=formByName.get(name);
   if(name&&(!card||card.classList.contains('locked')))return;
   selectedByClass[save.classId]=name;
   persist();
-  picker.open=false;
   refreshForms();
  }
  function refreshForms(){
@@ -11618,18 +12098,18 @@ function setupCardbookPreview(){
   const ownedPacks=previewCardDrops.filter(card=>cardStock[card.id]);
   byId('preview-card-stock').textContent=ownedPacks.map(card=>card.name+' ×'+cardStock[card.id]).join(' · ');
   byId('preview-card-stock').hidden=!ownedPacks.length;
-  byId('preview-expedition-label').textContent='本趟變身 · '+formSummary(active);
   for(const card of formCards){
    const chosen=card.dataset.previewCard===active;
    card.classList.toggle('selected',chosen);
    card.querySelector('.preview-in-use').hidden=!chosen;
   }
-  const options=['',...formCards.filter(card=>!card.classList.contains('locked')).map(card=>card.dataset.previewCard)];
-  byId('preview-expedition-options').replaceChildren(...options.map(name=>{
-   const b=formButton(formSummary(name),()=>chooseForm(name));
-   b.setAttribute('aria-pressed',String(name===active));
-   return b;
-  }));
+  let clearForm=byId('preview-clear-form');
+  if(!clearForm){
+   clearForm=formButton('取消變身',()=>chooseForm(''));
+   clearForm.id='preview-clear-form';
+   byId('preview-current-form').after(clearForm);
+  }
+  clearForm.hidden=!active;
   if(!inspected)return;
   const card=formByName.get(inspected),locked=card.classList.contains('locked');
   const [stat,effect]=formEffect(card),weapon=items[save.gear.weapon];
@@ -11637,7 +12117,7 @@ function setupCardbookPreview(){
   const mismatch=(stat.startsWith('近戰')&&ranged)||(stat.startsWith('遠程')&&!ranged);
   const isSelected=active===inspected;
   const title=element('strong',inspected+' · '+(effect||stat));
-  const help=element('p',locked?'尚未登錄此卡':mismatch?'目前武器無法觸發這張卡的傷害加成。':'出發前可在傳送師改選。');
+  const help=element('p',locked?'尚未登錄此卡':mismatch?'目前武器無法觸發這張卡的傷害加成。':'此變身會用於下一次出發。');
   const action=formButton(locked?'未登錄':isSelected?'使用中':'設為目前變身',()=>chooseForm(inspected));
   action.disabled=locked||isSelected;
   detail.replaceChildren(title,help,action);
@@ -12004,6 +12484,7 @@ setupHuntingPets();
 
 
 if(creatingCharacter)showCharacterCreation();
+
 requestAnimationFrame(frame);
 
 
