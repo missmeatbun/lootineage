@@ -1493,6 +1493,16 @@ body #album-dialog[open]:has(#preview-forge:not([hidden]).batch-results){display
 .skill-stone-name.quality-rare{color:#c19af9}.skill-stone-name.quality-epic{color:#edce77}.skill-stone-name.quality-relic{color:#ff8278}
 </style>
 <script defer src="island-media/combat.js"></script>
+<style>
+#new-year-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4;mix-blend-mode:screen}
+#new-year-layer img{position:absolute;transform:translate(-50%,-50%);height:auto;object-fit:contain}
+#new-year-layer .new-year-dragon{width:clamp(90px,30%,280px)}
+#new-year-layer .new-year-greeting{width:clamp(150px,48%,400px)}
+#new-year-button{position:absolute;z-index:5;top:57%;left:42%;transform:translate(-50%,-50%);width:72px;height:64px;padding:0;display:grid;place-items:center;border:0;background:radial-gradient(ellipse at center,#fff5b8d9 0%,#ffcb67a0 23%,#ff9e3f62 45%,transparent 74%);cursor:pointer}
+#new-year-button img{width:56px;height:auto;filter:brightness(1.4) saturate(1.18) drop-shadow(0 2px 2px #21160b) drop-shadow(0 0 5px #fff2a8) drop-shadow(0 0 9px #ff9e3fcc)}
+#new-year-notice{position:absolute;z-index:6;bottom:12%;left:50%;transform:translateX(-50%);padding:8px 12px;border:1px solid #c2a974;background:#302a27;color:#ffe3a4;white-space:nowrap;pointer-events:none}
+body:not([data-phase="camp"]) :is(#new-year-layer,#new-year-button,#new-year-notice){display:none}
+</style>
 </head>
 <body>
 <header><div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>Lootineage</h1></div></div></header>
@@ -1501,7 +1511,7 @@ body #album-dialog[open]:has(#preview-forge:not([hidden]).batch-results){display
 <div class="section-head"><div><div class="eyebrow" id="depth"></div><h2 id="location"></h2></div><div class="steps" id="steps" aria-label="樓層進度"></div></div>
 <div class="battlefield">
 <canvas id="world" tabindex="-1" width="384" height="240" aria-label="遠征戰場"></canvas><div class="world-label" id="world-label"></div>
-<div id="quest-progress-toast" role="status" hidden></div>
+<div id="new-year-layer" aria-hidden="true"></div><button id="new-year-button" type="button" aria-label="跨年鞭炮"><img src="new-year/firecracker.png" alt=""></button><div id="new-year-notice" role="status" hidden></div><div id="quest-progress-toast" role="status" hidden></div>
 <div id="loot-reveal" class="loot-reveal" aria-live="polite" hidden></div>
 <div id="battle-potions" class="battle-potions" role="group" aria-label="戰鬥藥水"></div>
 <div id="active-skill-strip" class="active-skill-strip" aria-label="生效中的技能" hidden></div>
@@ -6866,6 +6876,7 @@ function restoreSantaEvent(data){
  const entries=Array.isArray(data?.receipts)?data.receipts:[];
  return {day:typeof data?.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(data.day)?data.day:'',
   villageGiftClaimed:data?.villageGiftClaimed===true,
+  newYearGiftClaimed:data?.newYearGiftClaimed===true,
   hats:whole(data?.hats),drops:Math.min(5,whole(data?.drops)),red:whole(data?.red),green:whole(data?.green),
   redSock:Math.min(1,whole(data?.redSock)),greenSock:Math.min(2,whole(data?.greenSock)),seat:validSantaSeat(data?.seat),
   receipts:entries.filter(e=>typeof e?.id==='string'&&/^[a-f0-9-]{36}$/i.test(e.id)&&typeof e.day==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(e.day))
@@ -11200,6 +11211,53 @@ function applySantaAward(award){
  sendSantaProfile();
  santaPost('santa-award-applied',{receipt});
 }
+const newYearGiftScrolls=[
+ ancientScrollId,'scroll-weapon-blessed','scroll-armor-blessed','scroll-accessory-blessed'
+];
+const newYearGiftText='古代的卷軸、祝福武器／防具／飾品強化卷軸各 5 張';
+function openNewYearGift(){
+ if(phase!=='camp')return;
+ let dialog=byId('new-year-dialog');
+ if(!dialog){
+  dialog=element('dialog',null,'game-dialog');
+  dialog.id='new-year-dialog';
+  dialog.setAttribute('aria-labelledby','new-year-title');
+  const heading=element('div',null,'dialog-heading');
+  const title=element('h2','跨年煙火');
+  title.id='new-year-title';
+  const close=element('button','×','ivory-action');
+  close.type='button';
+  close.setAttribute('aria-label','關閉跨年煙火');
+  close.onclick=()=>dialog.close();
+  heading.append(title,close);
+  const body=element('div',null,'dialog-body village-gift-body');
+  const status=element('p',null,'new-year-status');
+  status.setAttribute('role','status');
+  body.append(status,element('button',null,'ivory-action'));
+  dialog.append(heading,body);
+  document.body.append(dialog);
+ }
+ const status=dialog.querySelector('.new-year-status');
+ const accept=dialog.querySelector('.village-gift-body button');
+ const claimed=save.santaEvent?.newYearGiftClaimed===true;
+ status.textContent=claimed?'跨年禮物已領取。':newYearGiftText;
+ accept.type='button';
+ accept.textContent=claimed?'再放一次煙火':'點燃煙火並收下禮物';
+ accept.onclick=()=>{
+  const firstClaim=save.santaEvent?.newYearGiftClaimed!==true;
+  if(firstClaim){
+   const santaEvent={...restoreSantaEvent(save.santaEvent),newYearGiftClaimed:true};
+   if(!writeSanta({...save,santaEvent,bag:[...save.bag,...newYearGiftScrolls.flatMap(id=>Array(5).fill(id))]})){
+    status.textContent='無法儲存領取紀錄，請回到原本的遊戲分頁再試。';
+    return;
+   }
+  }
+  dialog.close();
+  byId('new-year-button').dispatchEvent(new CustomEvent('new-year-play',{detail:firstClaim}));
+ };
+ if(!dialog.open)dialog.showModal();
+}
+byId('new-year-button').addEventListener('click',openNewYearGift);
 function claimVillageGift(){
  if(phase!=='camp'||save.santaEvent?.villageGiftClaimed)return false;
  const santaEvent={...restoreSantaEvent(save.santaEvent),villageGiftClaimed:true};
@@ -12014,4 +12072,4 @@ function watchGameUpdates() {
 watchGameUpdates();
 })();
 </script>
-</body></html>
+<script src="new-year/village.js"></script></body></html>
