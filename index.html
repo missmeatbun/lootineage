@@ -3565,7 +3565,7 @@ function directSpellIntelligencePenalty(int,classId){
   const growth=classId==='mage'?3:2;
   return growth*(Math.min(points,40)*.4+Math.max(points-40,0)*.55);
 }
-function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet) {
+function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet,applyElixirs=true) {
   const role=characterClasses[classId]??characterClasses.knight;
   const isMage=classId==='mage',isElf=classId==='elf',isRoyal=classId==='royal';
   const classTalent=classTalentBonuses(talents,classId);
@@ -3581,7 +3581,7 @@ function characterStats(gear,stats={},talents=[],classId='knight',mastery,pet) {
   const dualSwordSpeed=knightOffhand&&swordFamily(gear.weapon)&&swordFamily(gear.offhand)?2:1;
   const bodyStrength=bodyStrengthPoints[equippedSkillStacks('bodyStrength',gear)];
   const dreamSets=dreamSetCounts(gear),dreamGuard=dreamGuardRate(dreamSets.護衛);
-  const elixir=characterElixirs(classId);
+  const elixir=applyElixirs?characterElixirs(classId):elixirLedger();
   const allocatedStrength=stats.str??0;
   const str=(Math.min(allocatedStrength,36)+Math.floor(Math.max(0,allocatedStrength-36)*.45)
     +equipped.reduce((sum,item)=>sum+(item.str??0),0)+(knightOffhand?.str??0)+bodyStrength+(dreamSets.勇者>=4?10:0)+elixir.str)*(1+(collection?.strength??0));
@@ -4339,7 +4339,7 @@ function startRoyalFloor(run){
   const pet=summonBuild(gear,{...attrs,maxSummonThreshold:130},run.level??1,stats.summonRank);
   const scale=Math.max(.16,.10+.90*((run.level??1)-1)/99);
   const wolf=newSummons.find(row=>row[0]===130);
-  const base=summonBuild(gear,{...attrs,cha:130+characterElixirs('royal').cha},run.level??1,stats.summonRank);
+  const base=summonBuild(gear,{...attrs,cha:130+(run.santaLegacy?0:characterElixirs('royal').cha)},run.level??1,stats.summonRank);
   const ratio=1+(pet.cha-130)*.002/(1+130*.002+wornItems(gear).reduce((n,i)=>n+(i.summonPower??0),0));
   const baseAttack=base.attack*ratio*Math.max(1,.16/(.10+.90*((run.level??1)-1)/99));
   const summonBonus=summonCombatBonuses(run);
@@ -4543,7 +4543,7 @@ function thornReflection(stats,hardMode) {
   const defense=hardShieldThorns(stats,hardMode)?(stats.armor+stats.magicArmor)*10:stats.armor;
   return Math.max(1,Math.round(defense*stats.reflectRatio));
 }
-function hit(run, enemy, attack, events, style, weaponStats, flat=0, primary=true, canCrit=true, damageMultiplier=1) {
+function hit(run, enemy, attack, events, style, weaponStats, flat=0, primary=true, canCrit=true, damageMultiplier=1, damageType) {
   const crit = style !== 'pet' && run.rng() < (weaponStats?.crit ?? run.stats?.crit ?? rules.critChance) && canCrit;
   const holyWeaponStrength=weaponStats?buffStrength(run,'holyWeapon'):0;
   if (holyWeaponStrength) {
@@ -4588,9 +4588,9 @@ function hit(run, enemy, attack, events, style, weaponStats, flat=0, primary=tru
     }
     return message;
   }
-  return damageFoe(run,enemy,damage,events,style,crit,weaponStats);
+  return damageFoe(run,enemy,damage,events,style,crit,weaponStats,run,damageType);
 }
-function damageFoe(run,enemy,damage,events,style,crit=false,weaponStats,attacker=run) {
+function damageFoe(run,enemy,damage,events,style,crit=false,weaponStats,attacker=run,damageType=style==='magic'?'magic':'physical') {
   if(attacker===run&&run.classId==='darkelf'&&style!=='darkFuryProc'&&style!=='dreamMelee')damage*=1+.10*darkEvadeDamageStacks(run);
 
 
@@ -4601,6 +4601,9 @@ function damageFoe(run,enemy,damage,events,style,crit=false,weaponStats,attacker
       run.royalFirstAt=run.tick+Math.ceil(3000/rules.tickMs);
     }
     seen.add(enemy);
+  }
+  if(enemy.boss&&run.island?.area.dreamIsland&&damageType==='physical'&&style!=='dreamMelee'){
+    damage=Math.max(1,damage*.90);
   }
   const previousEnemyHp=enemy.hp;
   enemy.hp-=damage;
@@ -5202,7 +5205,7 @@ function castCommonSpell(run,gear,events,id,ability,strength,potency,mana,attack
       const firstZones=run.hardMode&&run.stageIndex<2&&run.index>=4;
       const fireResistance=firstZones&&id==='fireball'&&targets.length>1?(run.index===5?.26:.45):1;
       const spellResistance=firstZones?(run.index===5?.60:.80):1;
-      message=hit(run,foe,power*fireResistance*spellResistance*(1-(foe.islandMagicResistance??0))*(ability.chain?.[index]??1),events,ability.chain?'lightningChain':'arrow',undefined,index===0?(enhancementSpellDamage??0)*setMultiplier:0)||message;
+      message=hit(run,foe,power*fireResistance*spellResistance*(1-(foe.islandMagicResistance??0))*(ability.chain?.[index]??1),events,ability.chain?'lightningChain':'arrow',undefined,index===0?(enhancementSpellDamage??0)*setMultiplier:0,true,true,1,'magic')||message;
       events[first].fromX=previous.x;
       events[first].fromY=previous.y;
       if(ability.chain)events[first].jump=index;
@@ -11585,57 +11588,71 @@ function santaPost(type,data={}){
 }
 function sendSantaProfile(){
  if(phase!=='camp'||!santaFrame.hasAttribute('src'))return;
- const role=save.classId;
- const form=equippedFormBonus();
- const stats=characterStats(save.gear,save.attrs,selectedTalents(),role,save.mastery,activeHuntingPet());
- const keys=['maxHp','maxMp','attack','offhandAttack','spell','directSpell','armor','magicArmor','range','attackEvery',
-  'crit','critMultiplier','manaRegen','summonRank','summonPotency','swordCounter','meditation'];
- const combat=Object.fromEntries(keys.map(key=>[key,stats[key]??(key==='summonPotency'?1:0)]));
- combat.projectile=Boolean(stats.projectile);
- if(role==='mage'||role==='elf'){
-  const preview={classId:role,level:save.level,stats,mp:stats.maxMp,x:3,y:3,cells:new Set(['2,3','3,2','4,3','3,4']),form};
-  startMageFloor(preview);
-  combat.summons=preview.summons.map(unit=>({kind:unit.id,hp:unit.maxHp,attack:unit.attack,
-   armor:unit.armor,magicArmor:unit.magicArmor,cadence:unit.cadence,range:unit.range??1,extraTargets:unit.extraTargets??0}));
- }
- if(role==='royal'){
-  const gear=save.gear;
-  const recruitRank=equippedSkillStacks('royalRecruit',gear);
-  const summonBonus=Math.min(3,['earring','ring','ring2'].reduce((n,slot)=>n+(items[gear[slot]]?.summonCount??0),0));
-  const preview={classId:role,level:save.level,stats,mp:stats.maxMp,x:3,y:3,cells:new Set(['2,3','3,2','4,3','3,4']),form};
-  startMageFloor(preview);
-  combat.maxMp=usableMana(stats);
-  combat.royal={recruitRank,summonBonus,aid:stats.royalAid,steel:stats.royalSteel,impact:stats.royalImpact,mercHeal:stats.royalMercHeal??0,
-   autoWard:save.autoSpells.includes('royalAid')&&autoCastMastered(save.mastery,'royalAid'),
-   mercenaries:preview.summons.map(unit=>({role:unit.royalRole,hp:unit.maxHp,attack:unit.attack,armor:unit.armor,magicArmor:unit.magicArmor,cadence:unit.cadence}))};
- }
- if(role==='darkelf'){
-  const rules=save.autoCastRules?.darkBurn;
-  const condition=rule=>rule?.enabled?{enabled:true,op:rule.direction,threshold:rule.percent}:undefined;
-  const combatTalentKeys=['primary','doubleBonus','doubleRankThree','weaponFollow','regen','dodgeStrike',
-   'dodgeWard','burnHigh','burnPower','burnDiscount','burnWard'];
-  const talents=Object.fromEntries(combatTalentKeys.filter(key=>stats.classTalent[key]>0)
-   .map(key=>[key,stats.classTalent[key]]));
-  combat.dark={weapon:stats.darkWeapon,weaponAttack:items[save.gear.weapon].attack,dodge:stats.dodge,magicDodge:stats.darkBaseDodge,talents,
-   double:stats.dark.darkDouble,evade:stats.dark.darkEvade,burn:stats.dark.darkBurn,fury:stats.dark.darkFury,
-   fang:stats.dark.darkFang,breakArmor:stats.dark.darkBreak,
-   autoBurn:save.autoSpells.includes('darkBurn'),autoBreak:save.autoSpells.includes('darkBreak'),
-   burnHp:condition(rules?.hp),burnMp:condition(rules?.mp)};
- }
- combat.barrier=holyBarrierRates[stats.barrierRank??0]*(stats.barrierPotency??1);
- const equipped=equippedAbilities(save.gear,role);
- const skills=spellOrder(save.autoSpells,role).filter(id=>equipped.includes(id)).flatMap(id=>{
-  const spell=activeSpell(save.gear,id,role);
-  if(!(spell.mana>0)||!(['tripleShot','daylight','protection','holyWeapon','mend'].includes(id)||spell.type==='elfHeal'||spell.type==='commonAttack'))return [];
-  const visual=magic381Spells[spell.name]?.[1]??0;
-  const potency=equippedSkillPotency(id,save.gear,save.mastery);
-  return [{id,visual,mana:Math.max(1,knightHealingMana(role,id,discountedMana(spell,items[save.gear.weapon],null))),
-   delay:spell.delay,damage:spell.type==='commonAttack'?(spell.damage??0):0,strength:(id==='tripleShot'?1:spell.type==='commonAttack'&&spell.scale!=null?spell.scale:skillStrength[equippedSkillStacks(id,save.gear)])*potency}];
- });
+ const temporaryItems=[];
+ const gear=Object.fromEntries(Object.entries(save.gear).map(([slot,id])=>{
+  const item=items[id];
+  if(!item?.dreamBase&&!item?.dreamSet)return [slot,id];
+  const legacyId='santa-legacy|'+id;
+  const {dreamBase,dreamSet,...legacyItem}=item;
+  if(dreamBase)legacyItem[dreamBase.stat]-=dreamBase.after-dreamBase.before;
+  items[legacyId]=legacyItem;
+  temporaryItems.push(legacyId);
+  return [slot,legacyId];
+ }));
  try{
-  santaPost('santa-profile',{profile:{role,level:save.level,form:form.name??'',formBonus:{stat:form.stat,power:form.power},stats:combat,skills},stock:{...santaStock(),labels:santaLabels,
-   deviceKey:santaDeviceKey(),seat:save.santaEvent?.seat??null}});
- }catch{santaPost('santa-notice',{text:'瀏覽器目前無法保存活動進度。'});}
+  const role=save.classId;
+  const form=equippedFormBonus();
+  const stats=characterStats(gear,save.attrs,selectedTalents(),role,save.mastery,activeHuntingPet(),false);
+  const keys=['maxHp','maxMp','attack','offhandAttack','spell','directSpell','armor','magicArmor','range','attackEvery',
+   'crit','critMultiplier','manaRegen','summonRank','summonPotency','swordCounter','meditation'];
+  const combat=Object.fromEntries(keys.map(key=>[key,stats[key]??(key==='summonPotency'?1:0)]));
+  combat.projectile=Boolean(stats.projectile);
+  if(role==='mage'||role==='elf'){
+   const preview={classId:role,level:save.level,stats,mp:stats.maxMp,x:3,y:3,cells:new Set(['2,3','3,2','4,3','3,4']),form,santaLegacy:true};
+   startMageFloor(preview);
+   combat.summons=preview.summons.map(unit=>({kind:unit.id,hp:unit.maxHp,attack:unit.attack,
+    armor:unit.armor,magicArmor:unit.magicArmor,cadence:unit.cadence,range:unit.range??1,extraTargets:unit.extraTargets??0}));
+  }
+  if(role==='royal'){
+   const recruitRank=equippedSkillStacks('royalRecruit',gear);
+   const summonBonus=Math.min(3,['earring','ring','ring2'].reduce((n,slot)=>n+(items[gear[slot]]?.summonCount??0),0));
+   const preview={classId:role,level:save.level,stats,mp:stats.maxMp,x:3,y:3,cells:new Set(['2,3','3,2','4,3','3,4']),form,santaLegacy:true};
+   startMageFloor(preview);
+   combat.maxMp=usableMana(stats);
+   combat.royal={recruitRank,summonBonus,aid:stats.royalAid,steel:stats.royalSteel,impact:stats.royalImpact,mercHeal:stats.royalMercHeal??0,
+    autoWard:save.autoSpells.includes('royalAid')&&autoCastMastered(save.mastery,'royalAid'),
+    mercenaries:preview.summons.map(unit=>({role:unit.royalRole,hp:unit.maxHp,attack:unit.attack,armor:unit.armor,magicArmor:unit.magicArmor,cadence:unit.cadence}))};
+  }
+  if(role==='darkelf'){
+   const rules=save.autoCastRules?.darkBurn;
+   const condition=rule=>rule?.enabled?{enabled:true,op:rule.direction,threshold:rule.percent}:undefined;
+   const combatTalentKeys=['primary','doubleBonus','doubleRankThree','weaponFollow','regen','dodgeStrike',
+    'dodgeWard','burnHigh','burnPower','burnDiscount','burnWard'];
+   const talents=Object.fromEntries(combatTalentKeys.filter(key=>stats.classTalent[key]>0)
+    .map(key=>[key,stats.classTalent[key]]));
+   combat.dark={weapon:stats.darkWeapon,weaponAttack:items[gear.weapon].attack,dodge:stats.dodge,magicDodge:stats.darkBaseDodge,talents,
+    double:stats.dark.darkDouble,evade:stats.dark.darkEvade,burn:stats.dark.darkBurn,fury:stats.dark.darkFury,
+    fang:stats.dark.darkFang,breakArmor:stats.dark.darkBreak,
+    autoBurn:save.autoSpells.includes('darkBurn'),autoBreak:save.autoSpells.includes('darkBreak'),
+    burnHp:condition(rules?.hp),burnMp:condition(rules?.mp)};
+  }
+  combat.barrier=holyBarrierRates[stats.barrierRank??0]*(stats.barrierPotency??1);
+  const equipped=equippedAbilities(gear,role);
+  const skills=spellOrder(save.autoSpells,role).filter(id=>id!=='blizzard'&&equipped.includes(id)).flatMap(id=>{
+   const spell=activeSpell(gear,id,role);
+   if(!(spell.mana>0)||!(['tripleShot','daylight','protection','holyWeapon','mend'].includes(id)||spell.type==='elfHeal'||spell.type==='commonAttack'))return [];
+   const visual=magic381Spells[spell.name]?.[1]??0;
+   const potency=equippedSkillPotency(id,gear,save.mastery);
+   return [{id,visual,mana:Math.max(1,knightHealingMana(role,id,discountedMana(spell,items[gear.weapon],null))),
+    delay:spell.delay,damage:spell.type==='commonAttack'?(spell.damage??0):0,strength:(id==='tripleShot'?1:spell.type==='commonAttack'&&spell.scale!=null?spell.scale:skillStrength[equippedSkillStacks(id,gear)])*potency}];
+  });
+  try{
+   santaPost('santa-profile',{profile:{role,level:save.level,form:form.name??'',formBonus:{stat:form.stat,power:form.power},stats:combat,skills},stock:{...santaStock(),labels:santaLabels,
+    deviceKey:santaDeviceKey(),seat:save.santaEvent?.seat??null}});
+  }catch{santaPost('santa-notice',{text:'瀏覽器目前無法保存活動進度。'});}
+ }finally{
+  for(const id of temporaryItems)delete items[id];
+ }
 }
 function writeSanta(next){
  if(!writeProgress(next)){
