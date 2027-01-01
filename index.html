@@ -177,7 +177,7 @@ body[data-phase="cleared"] .battlefield,body[data-phase="result"] .battlefield{d
 #floor-loot h3{grid-column:1/-1}
 .loot-tray{align-self:start;padding:6px;background:#211a21;border:1px solid #6b5051}
 .loot-tray h4,#run-report h4{margin:0 0 6px;color:#d6b08b}
-.loot-tray>.item{margin-top:5px}
+:is(.loot-tray,.loot-tray>.equipment-filter-results)>.item{margin-top:5px}
 .loot-tray.return-target{border-color:var(--gold);box-shadow:0 0 0 2px #dfb57180}
 .mini-shape{display:inline-grid;grid-auto-rows:6px;gap:1px;margin:4px 7px 4px 0;vertical-align:middle}
 .mini-shape i{background:#9cbdbc}
@@ -343,12 +343,12 @@ body[data-phase="combat"] .battle-potions{position:absolute;right:8px;bottom:8px
 .warehouse-skill img{width:23px;height:23px;object-fit:contain;border:1px solid #765b4d;border-radius:3px;image-rendering:auto}
 
 .loot-tray{min-width:0}
-.loot-tray>.item{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:5px 8px}
-.loot-tray>.item>.item-icon{align-self:start}
+:is(.loot-tray,.loot-tray>.equipment-filter-results)>.item{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:5px 8px}
+:is(.loot-tray,.loot-tray>.equipment-filter-results)>.item>.item-icon{align-self:start}
 .loot-tray .item-info{min-width:0;overflow-wrap:break-word}
 .loot-item-actions{grid-column:2;display:flex;flex-wrap:wrap;gap:5px}
 .loot-item-actions button{white-space:nowrap}
-.loot-tray>.item>.equipment-comparison{grid-column:1/-1;min-width:0}
+:is(.loot-tray,.loot-tray>.equipment-filter-results)>.item>.equipment-comparison{grid-column:1/-1;min-width:0}
 .item>.equipment-comparison.loss{color:#efa595}
 
 .warehouse-skill-filter{cursor:pointer;min-height:30px;white-space:nowrap}
@@ -1026,8 +1026,8 @@ body button:is([data-action="close-dialog"],.lineage-close):is(:hover,:active,:f
  #floor-loot .bag-grid .bag-piece small{font-size:10px;line-height:1.1;color:#eee7d9}
  #floor-loot :is(.bag-grid,.loot-tray) .weapon-icon::before{opacity:.2}
  #floor-loot :is(.bag-grid,.loot-tray) .weapon-icon img{filter:none}
- #floor-loot .loot-tray>.item{grid-template-columns:46px minmax(0,1fr);column-gap:8px}
- #floor-loot .loot-tray>.item>.item-icon{
+ #floor-loot :is(.loot-tray,.loot-tray>.equipment-filter-results)>.item{grid-template-columns:46px minmax(0,1fr);column-gap:8px}
+ #floor-loot :is(.loot-tray,.loot-tray>.equipment-filter-results)>.item>.item-icon{
    width:46px;height:46px;
    background:#202a35;border:1px solid var(--quality,#75818a);
    box-shadow:inset 0 0 0 1px #101921;--weapon-gutter:2px;
@@ -1506,7 +1506,18 @@ body #album-dialog[open]:has(#preview-forge:not([hidden]).batch-results){display
 #new-year-notice{position:absolute;z-index:6;bottom:12%;left:50%;transform:translateX(-50%);padding:8px 12px;border:1px solid #c2a974;background:#302a27;color:#ffe3a4;white-space:nowrap;pointer-events:none}
 body:not([data-phase="camp"]) :is(#new-year-layer,#new-year-button,#new-year-notice){display:none}
 </style>
-<style>#dream-loot-dialog{width:min(560px,94vw);max-height:85dvh} #dream-loot-dialog .dialog-body{overflow:auto;max-height:70dvh;padding:12px;display:grid;gap:8px} #dream-loot-dialog details p{margin:6px 0} body[data-phase=combat] #controls > [data-action=dream-equipment-log]{grid-column:1;grid-row:1;justify-self:start;min-height:44px}</style></head>
+<style>#dream-loot-dialog{width:min(560px,94vw);max-height:85dvh} #dream-loot-dialog .dialog-body{overflow:auto;max-height:70dvh;padding:12px;display:grid;gap:8px} #dream-loot-dialog details p{margin:6px 0} body[data-phase=combat] #controls > [data-action=dream-equipment-log]{grid-column:1;grid-row:1;justify-self:start;min-height:44px}</style><style>
+.equipment-filters{margin:5px 0 8px;border:1px solid #786951;background:#292730;color:#f1e3c9;min-width:0}
+.equipment-filters>summary{padding:8px 10px;line-height:1.3;cursor:pointer;font-size:13px}
+.equipment-filter-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 8px 8px}
+.equipment-filter-inputs label{display:grid;gap:4px;font-size:12px;min-width:0}
+.equipment-filter-inputs select{min-width:0;width:100%;min-height:34px;font-size:12px}
+.equipment-filters .warehouse-toolbar{padding:0 8px}
+.equipment-filter-chips{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 6px}
+.equipment-filter-chips[hidden]{display:none}
+.equipment-filter-chips button{min-height:27px;padding:2px 7px;font-size:12px}
+.equipment-filter-results>.item{margin-bottom:4px}
+</style></head>
 <body>
 <header><div class="brand"><span class="crest" aria-hidden="true">♜</span><div><h1>Lootineage</h1></div></div></header>
 <main>
@@ -4186,14 +4197,21 @@ function openDreamLoot(entries){
  const body=element('div',null,'dialog-body');
  const note='裝備有空間時自動收進遠征背包。';
  body.append(element('p',note));
- if(!entries.length)body.append(element('p','目前沒有掉落裝備。','empty'));
- for(const drop of entries){
+ const rows=element('div',null,'equipment-filter-results');
+ const refreshRows=()=>{
+  const visible=entries.filter(drop=>matchesEquipmentFilters(items[drop.id],lootEquipmentFilters));
+  rows.replaceChildren();
+  if(!visible.length)rows.append(element('p',entries.length?'沒有符合條件的掉落裝備。':'目前沒有掉落裝備。','empty'));
+  for(const drop of visible){
   const card=itemRow(drop.id,'dream-loot');
   const info=card.querySelector('.item-info');
   info.append(element('small',drop.area+' · '+dreamDropRates[drop.kind].label+(drop.packed?' · 已打包':' · 空間不足')));
 
-  body.append(card);
- }
+   rows.append(card);
+  }
+ };
+ body.append(...equipmentFilterControls(lootEquipmentFilters,refreshRows),rows);
+ refreshRows();
  dialog.append(header,body);
  document.body.append(dialog);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
@@ -9391,13 +9409,58 @@ function useEnhancement(variant){
   },reduced?360:1250);
 }
 
+const warehouseEquipmentFilters={star:'all',set:'all',open:false};
+const lootEquipmentFilters={star:'all',set:'all',open:false};
+function matchesEquipmentFilters(item,filter){
+  return (filter.star==='all'||(filter.star==='any'?Boolean(item.greaterAffix):item.greaterAffix?.key===filter.star))
+    &&(filter.set==='all'||(filter.set==='any'?Boolean(item.dreamSet):item.dreamSet===filter.set));
+}
+function equipmentFilterControls(state,refresh,existing){
+  const panel=element('details',null,'equipment-filters');
+  const summary=element('summary','篩選');
+  panel.open=state.open;
+  panel.ontoggle=()=>{state.open=panel.open;};
+  panel.append(summary);
+  if(existing)panel.append(existing);
+  const choices=element('div',null,'equipment-filter-inputs');
+  const chips=element('div',null,'equipment-filter-chips');
+  const stars=[['all','全部'],['any','只看 ✦ 星號詞綴'],...Array.from(hardAffixes,key=>[key,'✦ '+equipmentAffixDefs[key].label])];
+  const sets=[['all','全部'],['any','只看套裝詞條'],...dreamSetKeys.map(set=>[set,set])];
+  const fields=[['star','強力詞綴',stars],['set','套裝詞條',sets]];
+  const selects=new Map();
+  function updateChips(){
+   chips.replaceChildren();
+   for(const [field,label,values] of fields){
+    if(state[field]==='all')continue;
+    const value=new Map(values).get(state[field]);
+    const chip=button((state[field]==='any'?(field==='star'?'✦ 星號':'任一套裝'):value)+' ×','');
+    chip.setAttribute('aria-label','取消'+label+'篩選');
+    chip.onclick=()=>{state[field]='all';selects.get(field).value='all';updateChips();refresh();};
+    chips.append(chip);
+   }
+   chips.hidden=chips.childElementCount===0;
+   summary.textContent='篩選'+(chips.hidden?'':' · '+chips.childElementCount+' 項');
+  }
+  for(const [field,title,values] of fields){
+   const select=element('select');
+   select.setAttribute('aria-label',title);
+   for(const [value,label] of values)select.append(new Option(label,value));
+   select.value=state[field];
+   select.onchange=()=>{state[field]=select.value;updateChips();refresh();};
+   selects.set(field,select);
+   const label=element('label',title);label.append(select);choices.append(label);
+  }
+  panel.append(choices);
+  updateChips();
+  return [panel,chips];
+}
 function warehouseItems(list) {
   const compare=warehouseComparators[save.warehouseSort];
   const entries=save.bag.map((id,index)=>({id,index}))
     .filter(({id})=>{
       const item=items[id];
       return item.slot!=='scroll' && (save.warehouseSlot==='all'||item.slot===save.warehouseSlot)
-        && (!save.warehouseSkillOnly||Boolean(item.ability||item.passive)) && equipmentMatches(item,warehouseQuery);
+        && (!save.warehouseSkillOnly||Boolean(item.ability||item.passive)) && equipmentMatches(item,warehouseQuery) && matchesEquipmentFilters(item,warehouseEquipmentFilters);
     });
   entries.sort((a,b)=>compare(items[a.id],items[b.id]) || (save.warehouseSort==='arrival' ? b.index-a.index : a.index-b.index));
   list.replaceChildren(...(entries.length
@@ -9972,7 +10035,7 @@ function renderWarehouse(inventory) {
   search.value=warehouseQuery;
   search.oninput=()=>{warehouseQuery=search.value;warehouseItems(list);};
   toolbar.append(...controls,skillFilter);
-  inventory.append(element('div',`村莊倉庫 · ${warehouseCount()} / ${warehouseCapacity()} 件`,'bag-title'),toolbar,search,renderBulkSale(),list);
+  inventory.append(element('div',`村莊倉庫 · ${warehouseCount()} / ${warehouseCapacity()} 件`,'bag-title'),search,...equipmentFilterControls(warehouseEquipmentFilters,()=>warehouseItems(list),toolbar),renderBulkSale(),list);
   warehouseItems(list);
 }
 
@@ -10230,7 +10293,11 @@ function renderLootLayout(panel,interactive,scrollTop) {
     comparison.classList.add('loot-tray-summary');
     tray.append(comparison);
   }
-  tray.append(...run.pending.map((entry,index)=>{
+  const rows=element('div',null,'equipment-filter-results');
+  const refreshRows=()=>{
+   const found=run.pending.map((entry,index)=>({entry,index})).filter(({entry})=>matchesEquipmentFilters(items[entry.id],lootEquipmentFilters));
+   trayHeading.querySelector('h4').textContent=(run.autoSix?'累積戰利品':'本層戰利品')+' · '+found.length+'／'+run.pending.length+' 件';
+   rows.replaceChildren(...found.map(({entry,index})=>{
     const row=itemRow(entry.id,interactive?'pending':'loot-preview',index);
     if(interactive&&run.huntingPet){
       const store=button('放寵物背包','pack-pet-loot:'+index);
@@ -10239,7 +10306,10 @@ function renderLootLayout(panel,interactive,scrollTop) {
     }
     return row;
   }));
-  if(!run.pending.length)tray.append(element('p','目前沒有戰利品。','empty'));
+   if(!found.length)rows.append(element('p',run.pending.length?'沒有符合條件的戰利品。':'目前沒有戰利品。','empty'));
+  };
+  tray.append(...equipmentFilterControls(lootEquipmentFilters,refreshRows),rows);
+  refreshRows();
   const title='第 '+(run.index+1)+' 層'+(interactive?'已清除':' · 遠征物品');
   const mobilePetLayout=Boolean(run.huntingPet)&&matchMedia('(max-width:600px)').matches;
   if(mobilePetLayout){
