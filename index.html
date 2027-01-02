@@ -4455,18 +4455,45 @@ function spawnTreasureMimic(run){
  run.mimicAppeared=true;
  return true;
 }
+function startTreasureMimicFlee(run,foe){
+ if(foe.mimicFleeSteps>0)return;
+ run.mimicFleeRng??=random(run.seed^0x395141);
+ foe.mimicFleeSteps=3+Math.floor(run.mimicFleeRng()*6);
+ foe.mimicMovement=0;
+ foe.mimicFleeVisited=new Set([positionKey(foe)]);
+}
+function treasureMimicEscapeStep(run,foe,distances,occupied){
+ const visited=new Set(foe.mimicFleeVisited);
+ const queue=[{position:foe,depth:0,first:null}];
+ let best=queue[0];
+ for(let i=0;i<queue.length;i++){
+  const entry=queue[i];
+  const distance=distances.get(positionKey(entry.position));
+  const bestDistance=distances.get(positionKey(best.position));
+  if(entry.depth>best.depth||entry.depth===best.depth&&distance>bestDistance)best=entry;
+  if(entry.depth>=foe.mimicFleeSteps)continue;
+  for(const tile of cardinalNeighbors(entry.position)){
+   const key=positionKey(tile);
+   if(!distances.has(key)||visited.has(key)||occupied.has(key))continue;
+   visited.add(key);
+   queue.push({position:tile,depth:entry.depth+1,first:entry.first??tile});
+  }
+ }
+ return best.first;
+}
 function fleeTreasureMimic(run,foe){
- if(!foe.fleeing)return;
+ if(!(foe.mimicFleeSteps>0))return;
  const distances=terrainDistances(run);
  const occupied=new Set([...run.enemies,...(run.summons??[])].filter(other=>other!==foe&&other.hp>0).map(positionKey));
- foe.mimicMovement=(foe.mimicMovement??0)+1.5;
- for(;foe.mimicMovement>=1;foe.mimicMovement--){
-  const here=distances.get(positionKey(foe));
-  if(here===undefined)return;
-  const steps=cardinalNeighbors(foe).filter(tile=>distances.has(positionKey(tile))&&distances.get(positionKey(tile))>here&&!occupied.has(positionKey(tile)));
-  steps.sort((a,b)=>distances.get(positionKey(b))-distances.get(positionKey(a)));
-  if(!steps.length){foe.mimicMovement=0;return;}
-  Object.assign(foe,steps[0]);
+ occupied.add(positionKey(run));
+ foe.mimicMovement+=1.5;
+ while(foe.mimicMovement>=1&&foe.mimicFleeSteps>0){
+  const step=treasureMimicEscapeStep(run,foe,distances,occupied);
+  if(!step){foe.mimicFleeSteps=0;break;}
+  Object.assign(foe,step);
+  foe.mimicFleeVisited.add(positionKey(foe));
+  foe.mimicMovement--;
+  foe.mimicFleeSteps--;
  }
 }
 function treasureMimicQuality(run){
@@ -4766,7 +4793,7 @@ function damageFoe(run,enemy,damage,events,style,crit=false,weaponStats,attacker
   }
   const previousEnemyHp=enemy.hp;
   enemy.hp-=damage;
-  if(enemy.treasureMimic&&damage>0)enemy.fleeing=true;
+  if(enemy.treasureMimic&&damage>0&&enemy.hp>0)startTreasureMimicFlee(run,enemy);
   if(enemy.islandDragon&&enemy.mirrorAt==null)islandDragonDamage(run,enemy,previousEnemyHp,events);
   events.push({ x: enemy.x, y: enemy.y, fromX: style === 'pet' ? run.companion.x : attacker.x, fromY: style === 'pet' ? run.companion.y : attacker.y, target: enemy, source: style === 'reflect' ? undefined : style === 'pet' ? run.companion : attacker, style, crit, killed: enemy.hp <= 0, text: String(Math.round(damage)), color: crit ? '#ffd78c' : '#faf0d4' });
   if (enemy.hp>0 && (style==='sword' || style==='arrow') && weaponStats?.stunChance && run.tick>=(enemy.stunImmuneUntil??0) && run.rng()<weaponStats.stunChance) {
