@@ -1497,14 +1497,8 @@ body #album-dialog[open]:has(#preview-forge:not([hidden]).batch-results){display
 </style>
 <script src="island-media/combat.js"></script>
 <style>
-#new-year-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:4;mix-blend-mode:screen}
-#new-year-layer img{position:absolute;transform:translate(-50%,-50%);height:auto;object-fit:contain}
-#new-year-layer .new-year-dragon{width:clamp(90px,30%,280px)}
-#new-year-layer .new-year-greeting{width:clamp(150px,48%,400px)}
-#new-year-button{position:absolute;z-index:5;top:57%;left:42%;transform:translate(-50%,-50%);width:72px;height:64px;padding:0;display:grid;place-items:center;border:0;background:radial-gradient(ellipse at center,#fff5b8d9 0%,#ffcb67a0 23%,#ff9e3f62 45%,transparent 74%);cursor:pointer}
-#new-year-button img{width:56px;height:auto;filter:brightness(1.4) saturate(1.18) drop-shadow(0 2px 2px #21160b) drop-shadow(0 0 5px #fff2a8) drop-shadow(0 0 9px #ff9e3fcc)}
-#new-year-notice{position:absolute;z-index:6;bottom:12%;left:50%;transform:translateX(-50%);padding:8px 12px;border:1px solid #c2a974;background:#302a27;color:#ffe3a4;white-space:nowrap;pointer-events:none}
-body:not([data-phase="camp"]) :is(#new-year-layer,#new-year-button,#new-year-notice){display:none}
+#new-year-button{position:absolute;z-index:5;top:57%;left:42%;transform:translate(-50%,-50%);padding:4px 8px;white-space:nowrap}
+body:not([data-phase="camp"]) #new-year-button,#new-year-button[hidden]{display:none}
 </style>
 <style>#dream-loot-dialog{width:min(560px,94vw);max-height:85dvh} #dream-loot-dialog .dialog-body{overflow:auto;max-height:70dvh;padding:12px;display:grid;gap:8px} #dream-loot-dialog details p{margin:6px 0} body[data-phase=combat] #controls > [data-action=dream-equipment-log]{grid-column:1;grid-row:1;justify-self:start;min-height:44px}</style><style>
 .equipment-filters{margin:5px 0 8px;border:1px solid #786951;background:#292730;color:#f1e3c9;min-width:0}
@@ -1525,7 +1519,7 @@ body:not([data-phase="camp"]) :is(#new-year-layer,#new-year-button,#new-year-not
 <div class="section-head"><div><div class="eyebrow" id="depth"></div><h2 id="location"></h2></div><div class="steps" id="steps" aria-label="樓層進度"></div></div>
 <div class="battlefield">
 <canvas id="world" tabindex="-1" width="384" height="240" aria-label="遠征戰場"></canvas><div class="world-label" id="world-label"></div>
-<div id="new-year-layer" aria-hidden="true"></div><button id="new-year-button" type="button" aria-label="跨年鞭炮"><img src="new-year/firecracker.png" alt=""></button><div id="new-year-notice" role="status" hidden></div><div id="quest-progress-toast" role="status" hidden></div>
+<button id="new-year-button" class="ivory-action" type="button">新年禮物</button><div id="quest-progress-toast" role="status" hidden></div>
 <div id="loot-reveal" class="loot-reveal" aria-live="polite" hidden></div>
 <div id="battle-potions" class="battle-potions" role="group" aria-label="戰鬥藥水"></div>
 <div id="active-skill-strip" class="active-skill-strip" aria-label="生效中的技能" hidden></div>
@@ -4177,7 +4171,8 @@ function awardDreamEquipment(run,enemy,events){
  const carried=run.bag.length+(run.huntingPetBag?.length??0);
  const placement=carried<warehouseSpace()&&expeditionLootPlacement(run,{id:drop.id});
  if(placement){
-  run.bag.push({...placement,id:drop.id});
+  drop.packEntry={...placement,id:drop.id};
+  run.bag.push(drop.packEntry);
   run.foundValue+=items[drop.id].value;
  }
  drop.packed=Boolean(placement);
@@ -4185,7 +4180,7 @@ function awardDreamEquipment(run,enemy,events){
  events.push({style:'loot',lootId:drop.id,x:enemy.x,y:enemy.y,duration:drop.set?2.6:1.8});
  island.lastRelic=drop.id;
 }
-function openDreamLoot(entries){
+function openDreamLoot(entries,onClose){
  document.getElementById('dream-loot-dialog')?.remove();
  const dialog=element('dialog',null,'game-dialog');
  dialog.id='dream-loot-dialog';
@@ -4195,7 +4190,7 @@ function openDreamLoot(entries){
  close.onclick=()=>dialog.close();
  header.append(element('h2','本趟裝備掉落'),close);
  const body=element('div',null,'dialog-body');
- const note='裝備有空間時自動收進遠征背包。';
+ const note=onClose?'可以放回已打包的裝備，挪出空間挑選戰利品。關閉後結算。':'裝備有空間時自動收進遠征背包。';
  body.append(element('p',note));
  const rows=element('div',null,'equipment-filter-results');
  const refreshRows=()=>{
@@ -4205,8 +4200,27 @@ function openDreamLoot(entries){
   for(const drop of visible){
   const card=itemRow(drop.id,'dream-loot');
   const info=card.querySelector('.item-info');
-  info.append(element('small',drop.area+' · '+dreamDropRates[drop.kind].label+(drop.packed?' · 已打包':' · 空間不足')));
+  info.append(element('small',drop.area+' · '+(drop.kind==='mimic'?'密密':dreamDropRates[drop.kind].label)+(drop.packed?' · 已打包':' · 空間不足')));
 
+   if(run&&phase==='combat'&&entries.some(entry=>entry.kind==='mimic')){
+    const claimed=drop.packEntry?run.bag.indexOf(drop.packEntry):-1;
+    const placement=claimed<0&&expeditionEquipmentCount()<warehouseSpace()?expeditionLootPlacement(run,{id:drop.id}):null;
+    const choice=button(claimed>=0?'放回戰利品':'收進背包','');
+    choice.disabled=claimed<0&&!placement;
+    choice.onclick=()=>{
+     if(phase!=='combat')return;
+     const position=drop.packEntry?run.bag.indexOf(drop.packEntry):-1;
+     if(position>=0){
+      run.bag.splice(position,1);drop.packEntry=null;drop.packed=false;
+      run.foundValue=Math.max(0,run.foundValue-items[drop.id].value);
+     }else{
+      const space=expeditionEquipmentCount()<warehouseSpace()&&expeditionLootPlacement(run,{id:drop.id});
+      if(space){drop.packEntry={...space,id:drop.id};run.bag.push(drop.packEntry);drop.packed=true;run.foundValue+=items[drop.id].value;}
+     }
+     refreshRows();
+    };
+    info.append(choice);
+   }
    rows.append(card);
   }
  };
@@ -4214,8 +4228,19 @@ function openDreamLoot(entries){
  refreshRows();
  dialog.append(header,body);
  document.body.append(dialog);
- dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ dialog.addEventListener('close',()=>{dialog.remove();onClose?.();},{once:true});
  dialog.showModal();
+}
+function settleDreamMimicLoot(){
+ if(run.mimicReviewPending)return;
+ const needsReview=dreamLootJournal.some(drop=>drop.kind==='mimic'&&!drop.packed);
+ if(!needsReview){finish(false);return;}
+ run.mimicReviewPending=true;
+ openDreamLoot(dreamLootJournal,()=>{
+  if(!run||phase!=='combat')return;
+  run.mimicReviewPending=false;
+  finish(false);
+ });
 }
 function forgottenIslandAwardRelics(run,enemy,events){
  const island=run.island;
@@ -4396,6 +4421,122 @@ const shieldPressureStages=new Set([5,6,9,10,12,15,19,23,29,34]);
 const deeperFloorHealth=[1,1.05,1.11,1.19,1.29,1.41];
 const deeperFloorAttack=[1,1.03,1.06,1.10,1.15,1.21];
 
+const mimicTypes={
+ gold:{name:'密密',tint:'none'}, green:{name:'翠綠密密',tint:'hue-rotate(75deg) saturate(1.8)'},
+ red:{name:'赤紅密密',tint:'hue-rotate(315deg) saturate(2.25)'},
+};
+const treasureMimicEncounterRate=.03;
+function rollTreasureMimic(rng,count){
+ if(rng()>=treasureMimicEncounterRate)return false;
+ const colors=Object.keys(mimicTypes);
+ return {color:colors[Math.floor(rng()*colors.length)],at:1+Math.floor(rng()*count)};
+}
+function spawnTreasureMimic(run){
+ if(run.mimicAppeared||run.island&&!run.island.area.dreamIsland)return false;
+ const location=run.island?run.island.wave:run.index+1;
+ const count=run.island?islandWaveCounts.length:run.stage.floors.length;
+ run.mimicPlan??=rollTreasureMimic(random(run.seed^0x1c45141),count);
+ const plan=run.mimicPlan;
+ if(!plan||location!==plan.at)return false;
+ const normal=run.enemies.find(unit=>!unit.boss&&!unit.elite)??run.enemies[0];
+ if(!normal)return false;
+ const elite=run.enemies.find(unit=>unit.elite&&!unit.boss);
+ const eliteHp=elite?.maxHp??Math.ceil(normal.maxHp*1.15);
+ const blocked=new Set(run.enemies.map(positionKey));
+ const choices=[...terrainDistances(run)].filter(([pos,d])=>d>1&&!blocked.has(pos));
+ const ranked=choices.sort((a,b)=>Math.abs(a[1]-4)-Math.abs(b[1]-4));
+ const rng=random(run.seed^0x12645141);
+ const pick=ranked[Math.floor(rng()*Math.min(ranked.length,8))];
+ const point=pick?{x:Number(pick[0].split(',')[0]),y:Number(pick[0].split(',')[1])}:null;
+ if(!point)return false;
+ const hp=eliteHp*10;
+ run.enemies.push({...point,id:'sourceMob45141',name:mimicTypes[plan.color].name,treasureMimic:plan.color,
+  hp,maxHp:hp,armor:normal.armor,attack:0,color:'#ffe295',cadence:normal.cadence});
+ run.mimicAppeared=true;
+ return true;
+}
+function fleeTreasureMimic(run,foe){
+ if(!foe.fleeing)return;
+ const distances=terrainDistances(run);
+ const occupied=new Set([...run.enemies,...(run.summons??[])].filter(other=>other!==foe&&other.hp>0).map(positionKey));
+ foe.mimicMovement=(foe.mimicMovement??0)+1.5;
+ for(;foe.mimicMovement>=1;foe.mimicMovement--){
+  const here=distances.get(positionKey(foe));
+  if(here===undefined)return;
+  const steps=cardinalNeighbors(foe).filter(tile=>distances.has(positionKey(tile))&&distances.get(positionKey(tile))>here&&!occupied.has(positionKey(tile)));
+  steps.sort((a,b)=>distances.get(positionKey(b))-distances.get(positionKey(a)));
+  if(!steps.length){foe.mimicMovement=0;return;}
+  Object.assign(foe,steps[0]);
+ }
+}
+function treasureMimicQuality(run){
+ const isDream=Boolean(run.island?.area.dreamIsland);
+ const domain=isDream?{...run,stage:routeStages.at(-1)}:run;
+ const weights=greedyQualityWeights(domain,equipmentDropQualityWeights(domain));
+ const total=weights.reduce((a,b)=>a+b,0);
+ const normalized=weights.map(w=>w/total);
+ if(isDream||run.hardMode&&run.index<4&&!run.greenPortal){
+  const rare=!isDream&&run.stageIndex===0?.16:.20;
+  const forged=.46;
+  const bonus=Math.max(0,1-rare-forged);
+  for(let i=0;i<normalized.length;i++)normalized[i]*=bonus;
+  normalized[1]+=forged;normalized[2]+=rare;
+ }
+ const high=normalized.slice(2).reduce((a,b)=>a+b,0);
+ const low=normalized[0]+normalized[1];
+ const boosted=Math.min(1,high*5);
+ const result=normalized.map((w,i)=>i>=2?(high?w/high*boosted:0):(low?w/low*(1-boosted):0));
+ let roll=run.rng();
+ return dropQualities[result.findIndex(w=>(roll-=w)<0)]??dropQualities[result.findLastIndex(w=>w>0)];
+}
+function spreadMimicLoot(events,foe,id,i,total){
+ const column=i%5-2,row=Math.floor(i/5)-(Math.ceil(total/5)-1)/2;
+ events.push({style:'loot',lootId:id,x:foe.x,y:foe.y,offset:column*18,mimicDropY:row*11,mimicScatter:true,duration:3});
+}
+function treasureMimicReward(run,foe,events){
+ const rng=run.mimicLootRng??=random(run.seed^0x45141);
+ if(foe.treasureMimic==='gold'){
+  const amount=1000+Math.floor(rng()*4001);
+  run.mimicGold=(run.mimicGold??0)+amount;
+  events.push({style:'mimicCoins',x:foe.x,y:foe.y,amount,duration:3.1});
+  return;
+ }
+ if(foe.treasureMimic==='green'){
+  const pool=['weapon','armor','accessory'].map(type=>'scroll-'+type+'-blessed');
+  run.scrollBag??=[];
+  for(let i=0;i<20;i++){
+   const id=pool[Math.floor(rng()*pool.length)];
+   run.scrollBag.push({id});
+   spreadMimicLoot(events,foe,id,i,20);
+  }
+  return;
+ }
+ const context={...run,rng,equipmentRng:rng,defeatedDrops:[],mimicRarity:true};
+ for(let i=0;i<10;i++){
+  let id;
+  if(run.island?.area.dreamIsland){
+   const area=run.island.area;
+   const pool=dreamRegionalSpecs[area.name].pool;
+   const base=pool[Math.floor(rng()*pool.length)];
+   const quality=treasureMimicQuality(context);
+   const roll=rollSlotEquipment(base,quality==='common'?'forged':quality,13,rng,true,dreamLootBand);
+   id=rollEquipmentSpell(roll,context);
+   if(rng()<.05){
+    const sets=dreamRegionSets[area.name];
+    const tagged=dreamSetItemId(id,sets[Math.floor(rng()*sets.length)]);
+    if(restoreKnightItem(tagged))id=tagged;
+   }
+   const placement=expeditionEquipmentCount()<warehouseSpace()&&expeditionLootPlacement(run,{id});
+   const packEntry=placement?{...placement,id}:null;
+   if(packEntry){run.bag.push(packEntry);run.foundValue+=items[id].value;}
+   dreamLootJournal.push({id,area:area.name,kind:'mimic',packed:Boolean(packEntry),packEntry});
+  }else{
+   id=loot(context);
+   run.previewGearDrops.push({id,floor:run.index+1,rotated:false});
+  }
+  spreadMimicLoot(events,foe,id,i,10);
+ }
+}
 function spawnCaveWave(run) {
   if (!run.pendingEnemies.length || run.enemies.length) return false;
   const occupied=run.companion ? run.companion.x+','+run.companion.y : '';
@@ -4625,6 +4766,7 @@ function damageFoe(run,enemy,damage,events,style,crit=false,weaponStats,attacker
   }
   const previousEnemyHp=enemy.hp;
   enemy.hp-=damage;
+  if(enemy.treasureMimic&&damage>0)enemy.fleeing=true;
   if(enemy.islandDragon&&enemy.mirrorAt==null)islandDragonDamage(run,enemy,previousEnemyHp,events);
   events.push({ x: enemy.x, y: enemy.y, fromX: style === 'pet' ? run.companion.x : attacker.x, fromY: style === 'pet' ? run.companion.y : attacker.y, target: enemy, source: style === 'reflect' ? undefined : style === 'pet' ? run.companion : attacker, style, crit, killed: enemy.hp <= 0, text: String(Math.round(damage)), color: crit ? '#ffd78c' : '#faf0d4' });
   if (enemy.hp>0 && (style==='sword' || style==='arrow') && weaponStats?.stunChance && run.tick>=(enemy.stunImmuneUntil??0) && run.rng()<weaponStats.stunChance) {
@@ -4635,6 +4777,7 @@ function damageFoe(run,enemy,damage,events,style,crit=false,weaponStats,attacker
   }
   if (enemy.hp <= 0) {
     run.enemies = run.enemies.filter(other => other !== enemy);
+    if(enemy.treasureMimic){treasureMimicReward(run,enemy,events);return "擊倒"+enemy.name+"。";}
     const stats=run.stats ?? weaponStats;
     const windRecovery=attacker===run&&style==='arrow'&&distance(run,enemy)>=3 ? (stats?.maxHp??0)*([0,.004,.008,.012][stats?.wind??0]) : 0;
     if (attacker===run && style!=='pet' && (stats?.lifeOnKill||windRecovery)) {
@@ -5120,6 +5263,7 @@ function step(run, gear, events) {
   let distances;
   for (const enemy of run.enemies) {
     if(run.tick<Math.max(enemy.stunnedUntil??0,enemy.frozenUntil??0))continue;
+    if(enemy.treasureMimic){fleeTreasureMimic(run,enemy);continue;}
     if(enemy.islandDragon)enemy.mirrorVisual=dragonMirrorState(enemy,run.tick);
     const magicAlly=(run.summons??[]).find(other=>other.hp>0&&distance(other,enemy)<=4&&lineClear(run,enemy,other));
     const hardCast=enemy.hardCaster&&run.tick>=enemy.hardCastAt&&run.tick>=run.hardMagicReady&&
@@ -5630,9 +5774,9 @@ function loot(run) {
     baseId=run.stageIndex>=7&&run.index>=2?'longbow':'bow';
   }
   if(!run.hardMode&&run.classId==='mage'&&['mail','brigandine'].includes(baseId)&&run.rng()<.55)baseId='robe';
-  const rolledQuality=rollDropQuality(run);
+  const rolledQuality=run.mimicRarity?treasureMimicQuality(run):rollDropQuality(run);
   let quality=rolledQuality;
-  if(run.hardMode){
+  if(run.hardMode&&!run.mimicRarity){
     const draw=(run.hardLootDraw??=(run.seed^((run.index+1)*12737)));
     run.hardLootDraw=(Math.imul(draw,1664525)+1013904223)>>>0;
     const chance=run.hardLootDraw/4294967296;
@@ -6549,6 +6693,17 @@ class PixelWorld {
       if (flash) this.ctx.filter='brightness(1.65)';
       const pose={heading,action,frame};
       const feetX=x+6, feetY=y+14;
+      if(entity.treasureMimic){
+        const glow=this.ctx.createRadialGradient(feetX,feetY-6,1,feetX,feetY-6,23);
+        glow.addColorStop(0,'#ffdf7799');glow.addColorStop(1,'#ffcd5800');
+        this.box(glow,feetX-23,feetY-29,46,46);
+        for(let i=0;i<5;i++){
+          const t=(time*16+i*7)%19;
+          this.box(i%2?'#ffe48a':'#fff6cf',feetX+(i-2)*4,feetY-5-t,1.4,1.4);
+        }
+        this.ctx.save();
+        this.ctx.filter=mimicTypes[entity.treasureMimic].tint;
+      }
       if(entity.mirrorVisual){
         this.ctx.save();
         this.ctx.strokeStyle=entity.mirrorVisual==='active'?'#da8dff':'#b764ec';
@@ -6569,6 +6724,7 @@ class PixelWorld {
         drawRoyalMercenary(this.ctx,entity,feetX,feetY,pose)||drawCaveMonster(this.ctx,entity.id,feetX,feetY,pose) ||
         drawRouteMob(this.ctx,entity.id,feetX,feetY,pose);
       if(visualScale!==1)this.ctx.restore();
+      if(entity.treasureMimic)this.ctx.restore();
       if (flash) this.ctx.filter='none';
       if (drawn) {
         const barY=y-(entity.visualScale>1?20:entity.elite?16:8);
@@ -6708,7 +6864,8 @@ class PixelWorld {
     const {ctx}=this;
     const colors={common:'#e0ddd0',forged:'#70baff',rare:'#be8bff',epic:'#ffe16e',relic:'#ff6663'};
     const color=item.slot==='scroll'?'#ffcc8f':item.color??colors[item.quality]??colors.common;
-    const x=event.x*16+8+(event.offset??0), y=event.y*16+11;
+    const spread=event.mimicScatter?Math.min(1,age/.30):1;
+    const x=event.x*16+8+(event.offset??0)*spread, y=event.y*16+11+(event.mimicDropY??0)*spread;
     const rising=this.reduceMotion ? 0 : Math.max(0,1-age/.26)*6;
     const top=Math.round(y-19-rising);
     ctx.save();
@@ -6936,7 +7093,7 @@ class PixelWorld {
     if (!run || run.hp > 0) actors.push(hero);
     actors.sort((a,b) => a.y-b.y);
     for (const event of events) {
-      if(event.style==='loot')continue;
+      if(['loot','mimicCoins'].includes(event.style))continue;
       else if(event.hardSpell&&event.source?.dreamSpiritSpell){
         const {projectile,impact}=event.source.dreamSpiritSpell;
         const flight=projectile?this.flight(event):0;
@@ -6988,7 +7145,26 @@ class PixelWorld {
     }
     for (const entity of actors) this.sprite(entity,entity===hero,time,events);
     for (const event of events) {
-      if(event.style==='loot')this.lootEffect(event,time);
+      if(event.style==='mimicCoins'){
+        const age=time-event.at, progress=Math.max(0,Math.min(1,age/.55));
+        const x=event.x*16+8,y=event.y*16+10;
+        this.ctx.save();this.ctx.globalAlpha=Math.max(0,Math.min(1,(event.duration-age)*2));
+        for(let i=0;i<24;i++){
+          const angle=i*2.39996, radius=9+i%7*4;
+          const dx=Math.cos(angle)*radius*progress, dy=Math.sin(angle)*radius*.55*progress;
+          const lift=Math.sin(progress*Math.PI)*(9+i%5*3);
+          const px=x+dx,py=y+dy-lift;
+          this.box('#7e4b17',px-2,py-1,5,3);
+          this.box('#ffcc43',px-2,py-2,4,2);
+          this.box('#fff0a5',px-1,py-2,2,1);
+        }
+        this.ctx.textAlign='center';this.ctx.font='bold 8px sans-serif';
+        this.ctx.strokeStyle='#3c2113';this.ctx.lineWidth=2;
+        this.ctx.strokeText('+'+event.amount+' 金幣',x,y-28);
+        this.ctx.fillStyle='#ffe58a';this.ctx.fillText('+'+event.amount+' 金幣',x,y-28);
+        this.ctx.restore();
+      }
+      else if(event.style==='loot')this.lootEffect(event,time);
       else if(!['castPose','volleyPose'].includes(event.style)&&!event.tombPoseOnly)this.effect(event,time);
     }
     ctx.restore();
@@ -10514,6 +10690,7 @@ function enter(index) {
   phase = 'combat';
   nextTick = performance.now() + rules.tickMs;
   events = [];
+  spawnTreasureMimic(run);
   log(`進入${run.floor.name}。`);
   render();
 }
@@ -10629,9 +10806,11 @@ function settleExpedition(run,death,rescued) {
   if (!death && run.pet) result.detail += ` ${pets[run.pet.id].name}取得 ${run.cleared} 點信賴。`;
   const levelsGained=awardExperience(experience);
   result.detail+=` 獲得 ${experience} 經驗。${levelsGained ? `升到等級 ${save.level}，可在村莊配點。` : ''}`;
+  if((!death||rescued)&&run.mimicGold)save.gold+=run.mimicGold;
   result.kept=retained.slice(0,count);
   result.rows=[
     ...(materials?[['靈魂石碎片',String(materials)]]:[]),
+    ...((!death||rescued)&&run.mimicGold?[['密密金幣',String(run.mimicGold)]]:[]),
     run.island?['抵達波次',run.island.wave===11?'區域王戰':'第 '+run.island.wave+'／10 波']:['抵達樓層',`第 ${run.index+1} 層`],['入庫件數',String(count)],
     ...(rescued?[['回收費用',String(fare)]]:[]),
     ['經驗',`+${experience}${levelsGained ? ` · 升 ${levelsGained} 級` : ''}`],
@@ -10665,8 +10844,10 @@ function completeAutoFloor(){
 }
 function checkFloor() {
   if(run.island&&run.hp>0){
-    islandAdvance(run);
-    if(run.island.bossDefeated&&!run.enemies.length&&performance.now()>=(run.island.bossRelicUntil??0))finish(false);
+    if(islandAdvance(run))spawnTreasureMimic(run);
+    if(run.island.bossDefeated&&!run.enemies.length&&performance.now()>=(run.island.bossRelicUntil??0)){
+      if(run.island.area.dreamIsland)settleDreamMimicLoot();else finish(false);
+    }
     else updateMeters();
     return;
   }
@@ -10981,7 +11162,10 @@ document.addEventListener('click', event => {
   if (!control || control.disabled) return;
   const [action, index, row] = (control.dataset.action ?? '').split(':');
   if(action==='dream-equipment-log'){openDreamLoot(dreamLootJournal);return;}
-  if(action==='island-extract'&&phase==='combat'&&run?.island){finish(false);return;}
+  if(action==='island-extract'&&phase==='combat'&&run?.island){
+    if(run.island.area.dreamIsland)settleDreamMimicLoot();else finish(false);
+    return;
+  }
   if (action==='open-supply') {
     renderSupplyBag();
     openDrawer('supply-dialog', control);
@@ -11363,6 +11547,7 @@ function startLocalExpedition(stageIndex,portal=false,hardMode=false,autoSix=fal
         run.scrollBag=[];
         run.hp=run.stats.maxHp;
         prepareIsland(run,islandArea);
+        spawnTreasureMimic(run);
         phase='combat';
         events=[];
         nextTick=performance.now()+rules.tickMs;
@@ -11493,7 +11678,7 @@ function frame(now) {
     if (message) log(message);
     checkFloor();
   }
-  events = events.filter(event => now/1000-event.at < (event.style==='loot' ? (event.duration??1.55) : event.style==='castPose'||event.style==='volleyPose' ? 2.7 : event.killed&&tombSoundSet(event.target)?1.04:.7+(event.jump??0)*.075+(event.hardProjectile?world.flight(event):0)));
+  events = events.filter(event => now/1000-event.at < (['loot','mimicCoins'].includes(event.style) ? (event.duration??1.55) : event.style==='castPose'||event.style==='volleyPose' ? 2.7 : event.killed&&tombSoundSet(event.target)?1.04:.7+(event.jump??0)*.075+(event.hardProjectile?world.flight(event):0)));
   world.draw(run,events,now/1000,save.classId,activeHeroSprite());
   requestAnimationFrame(frame);
 }
@@ -11792,18 +11977,18 @@ const newYearGiftScrolls=[
 ];
 const newYearGiftText='古代的卷軸、祝福武器／防具／飾品強化卷軸各 5 張';
 function openNewYearGift(){
- if(phase!=='camp')return;
+ if(phase!=='camp'||save.santaEvent?.newYearGiftClaimed)return;
  let dialog=byId('new-year-dialog');
  if(!dialog){
   dialog=element('dialog',null,'game-dialog');
   dialog.id='new-year-dialog';
   dialog.setAttribute('aria-labelledby','new-year-title');
   const heading=element('div',null,'dialog-heading');
-  const title=element('h2','跨年煙火');
+  const title=element('h2','新年禮物');
   title.id='new-year-title';
   const close=element('button','×','ivory-action');
   close.type='button';
-  close.setAttribute('aria-label','關閉跨年煙火');
+  close.setAttribute('aria-label','關閉新年禮物');
   close.onclick=()=>dialog.close();
   heading.append(title,close);
   const body=element('div',null,'dialog-body village-gift-body');
@@ -11818,7 +12003,7 @@ function openNewYearGift(){
  const claimed=save.santaEvent?.newYearGiftClaimed===true;
  status.textContent=claimed?'跨年禮物已領取。':newYearGiftText;
  accept.type='button';
- accept.textContent=claimed?'再放一次煙火':'點燃煙火並收下禮物';
+ accept.textContent='收下禮物';
  accept.onclick=()=>{
   const firstClaim=save.santaEvent?.newYearGiftClaimed!==true;
   if(firstClaim){
@@ -11829,11 +12014,14 @@ function openNewYearGift(){
    }
   }
   dialog.close();
-  byId('new-year-button').dispatchEvent(new CustomEvent('new-year-play',{detail:firstClaim}));
+  byId('new-year-button').hidden=true;
+  log('已收下新年禮物。');
+  render();
  };
  if(!dialog.open)dialog.showModal();
 }
 byId('new-year-button').addEventListener('click',openNewYearGift);
+byId('new-year-button').hidden=save.santaEvent?.newYearGiftClaimed===true;
 function claimVillageGift(){
  if(phase!=='camp'||save.santaEvent?.villageGiftClaimed)return false;
  const santaEvent={...restoreSantaEvent(save.santaEvent),villageGiftClaimed:true};
@@ -12644,4 +12832,4 @@ function watchGameUpdates() {
 watchGameUpdates();
 })();
 </script>
-<script src="new-year/village.js"></script></body></html>
+</body></html>
